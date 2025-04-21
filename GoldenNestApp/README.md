@@ -2,6 +2,8 @@
 
 # README edits from "source control with git" assignment:
 Sarah Dong
+Nathania Lim
+Bhumikorn Kongtaveelert
 
 This is a minimal starter template for React Native apps using Expo and React Navigation.
 

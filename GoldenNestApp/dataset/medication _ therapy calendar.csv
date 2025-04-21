@@ -1,0 +1,23 @@
+Patient ID,Medication/Therapy name ,Recurring?,Days of the week,Times of the day,Specific Date-time,Dosage (units),Care Taker ID
+13410250,Calcium with Vitamin D,1,Everyday,9:00 AM,N/A,1,1012
+13410250,Metformin,1,Everyday,8:00 PM,N/A,2,1012
+13410250,Glipizide,1,Everyday,9:00 AM,N/A,0.5,1012
+13410250,Insulin,1,Everyday,"9 AM, 12 AM, 6 PM",N/A,1.5,1012
+13410250,Supplements A,1,Everyday,"10 AM, 12 AM, 6 PM",N/A,2,1012
+13410250,Physical Therapy,0,N/A,N/A,2/5/2025 14:00:00,1,1012
+13452823,Calcium with Vitamin D,1,Everyday,9:00 AM,N/A,1,1012
+13452823,Metformin,1,Everyday,8:00 PM,N/A,1.25,1012
+13452823,Glipizide,1,Everyday,9:00 AM,N/A,1,1012
+13452823,Insulin,1,Everyday,"9 AM, 12 AM, 6 PM",N/A,2,1012
+13495396,Supplements A,1,Everyday,"10 AM, 12 AM, 6 PM",N/A,1,1072
+13495396,Physical Therapy,0,N/A,N/A,2/5/2025 14:00:00,1,1072
+13495396,Calcium with Vitamin D,0.6060606061,Everyday,9:00 AM,N/A,1.25,1072
+13495396,Metformin,0.5710955711,Everyday,8:00 PM,N/A,2,1072
+13495396,Glipizide,0.5361305361,Everyday,9:00 AM,N/A,1.25,1072
+13580542,Insulin,0.5011655012,Everyday,"11 AM, 12 AM, 6 PM",N/A,2,1072
+13623115,Supplements A,0.4662004662,Everyday,"12 AM, 12 AM, 6 PM",N/A,1.25,1072
+13665688,Physical Therapy,0.4312354312,N/A,N/A,2/5/2025 14:00:00,1,1072
+13708261,Calcium with Vitamin D,0.3962703963,Everyday,9:00 AM,N/A,1,1072
+13750834,Metformin,0.3613053613,Everyday,8:00 PM,N/A,1.25,1072
+13793407,Glipizide,0.3263403263,Everyday,9:00 AM,N/A,0,1072
+13835980,Insulin,0.2913752914,Everyday,"11 AM, 12 AM, 6 PM",N/A,1.25,1072

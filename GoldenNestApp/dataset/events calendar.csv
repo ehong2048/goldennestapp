@@ -1,0 +1,14 @@
+Event name,Description,Date/time,Location,Registered Residents,Staff ID
+Morning Stretch,Light group exercise or chair yoga,2/5/2025 14:00:00,Wellness Room or Garden,"[101010314,101010312, 101010318]",1012
+Coffee & Chat,Social time with coffee/tea and pastries,2/5/2025 14:00:00,Dining Lounge or Café Nook,"[101010314,101010312, 101010318]",1012
+Brain Games,"Trivia, crosswords, or puzzles",2/5/2025 14:00:00,Activity Room or Library,"[101010314,101010312, 101010318]",1012
+Afternoon Activity,Varies by day (see examples below),2/5/2025 14:00:00,Media Room or Theater Room,"[101010314,101010312, 101010318]",1012
+Movie or TV Club,Watch a movie or favorite show together,2/9/2025 14:00:00,Wellness Room or Garden,"[101010314,101010312, 101010318]",1012
+Morning Stretch,Light group exercise or chair yoga,2/11/2025 8:00:00,Dining Lounge or Café Nook,"[101010314,101010312, 101010318]",1012
+Coffee & Chat,Social time with coffee/tea and pastries,2/12/2025 8:00:00,Activity Room or Library,"[101010314,101010312, 101010318]",1012
+Brain Games,"Trivia, crosswords, or puzzles",2/12/2025 14:00:00,Media Room or Theater Room,"[101010314,101010312, 101010318]",1011
+Afternoon Activity,Varies by day (see examples below),2/13/2025 14:00:00,Wellness Room or Garden,"[101010314,101010312, 101010318]",1011
+Movie or TV Club,Watch a movie or favorite show together,2/14/2025 14:00:00,Dining Lounge or Café Nook,"[101010314,101010312, 101010318]",1011
+Movie or TV Club,Watch a movie or favorite show together,2/15/2025 14:00:00,Activity Room or Library,"[101010314,101010312, 101010318]",1011
+,,,,,
+,,,,somehow need to do linked/relational database,
