@@ -13,6 +13,10 @@ import { Profile } from './screens/Profile';
 import { Settings } from './screens/Settings';
 import { Updates } from './screens/Updates';
 import { NotFound } from './screens/NotFound';
+// Import new screens
+import { Login } from './screens/Login';
+import { ResidentWelcome } from './screens/ResidentWelcome';
+import { CaregiverWelcome } from './screens/CaregiverWelcome';
 
 const HomeTabs = createBottomTabNavigator({
   screens: {
@@ -52,6 +56,27 @@ const HomeTabs = createBottomTabNavigator({
 
 const RootStack = createNativeStackNavigator({
   screens: {
+    // Add Login as the initial screen
+    Login: {
+      screen: Login,
+      options: {
+        headerShown: false,
+      },
+    },
+    // Add welcome screens
+    ResidentWelcome: {
+      screen: ResidentWelcome,
+      options: {
+        title: 'Welcome',
+      },
+    },
+    CaregiverWelcome: {
+      screen: CaregiverWelcome,
+      options: {
+        title: 'Welcome',
+      },
+    },
+    // Existing screens
     HomeTabs: {
       screen: HomeTabs,
       options: {
@@ -92,6 +117,8 @@ const RootStack = createNativeStackNavigator({
       },
     },
   },
+  // Define Login as the initial route
+  initialRouteName: 'Login',
 });
 
 export const Navigation = createStaticNavigation(RootStack);
