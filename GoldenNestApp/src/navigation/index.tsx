@@ -176,6 +176,8 @@ import { Login } from './screens/Login';
 import { Signup } from './screens/Signup';
 import { Questionnaire } from './screens/Questionnaire';
 import { CaretakerLanding } from './screens/caretaker/CaretakerLandingPage';
+import  MasterCalendar  from './screens/caretaker/MasterCalendar';
+import  ChoosePatient  from './screens/caretaker/ChoosePatient';
 
 // Create a single stack navigator with all screens
 const RootStack = createNativeStackNavigator({
@@ -260,6 +262,18 @@ const RootStack = createNativeStackNavigator({
       screen: CaretakerLanding,
       options: {
         title: 'Caretaker Landing Page',
+      },
+    },
+    MasterCalendar: {
+      screen: MasterCalendar,
+      options: {
+        title: 'MasterCalendar',
+      },
+    },
+    ChoosePatient: {
+      screen: ChoosePatient,
+      options: {
+        title: 'ChoosePatient',
       },
     },
   },
