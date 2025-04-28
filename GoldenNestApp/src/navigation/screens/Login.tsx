@@ -1,3 +1,5 @@
+// Log in page!
+
 import React, { useState } from 'react';
 import {
   View,
@@ -10,73 +12,17 @@ import {
   TouchableWithoutFeedback,
   Keyboard,
   Alert,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-// Import the logo
-import logo from '../../../assets/icon.png';
+import { Button } from '@react-navigation/elements';
 
 type UserType = 'caretaker' | 'senior' | null;
 
-export function Login({ navigation }: { navigation: any }) {
+export function Login({ navigation }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [userType, setUserType] = useState<UserType>(null);
   const [isLoading, setIsLoading] = useState(false);
-
-  // Mock authentication - replace with your actual auth logic
-  const handleLogin = async () => {
-    // Basic validation
-    if (!username.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please enter both username and password');
-      return;
-    }
-
-    if (!userType) {
-      Alert.alert('Error', 'Please select if you are a caretaker or senior');
-      return;
-    }
-
-    setIsLoading(true);
-    
-    try {
-      // Mock login - replace with actual API call
-      // For demo, we'll validate with simple rules:
-      // Username must contain "user" and password must be longer than 3 chars
-      const validCredentials = username.includes('user') && password.length > 3;
-      
-      setTimeout(() => {
-        setIsLoading(false);
-        
-        if (validCredentials) {
-          // Navigate based on user type
-          if (userType === 'caretaker') {
-            navigation.reset({
-              index: 0,
-              routes: [{ name: 'CaretakerLandingPage' }],
-            });
-          } else {
-            navigation.reset({
-              index: 0,
-              routes: [{ name: 'SeniorLanding' }],
-            });
-          }
-        } else {
-          // Invalid credentials
-          navigation.navigate('NotFound');
-        }
-      }, 1000);
-      
-    } catch (error) {
-      setIsLoading(false);
-      Alert.alert('Login Failed', 'An error occurred during login');
-    }
-  };
-
-  const handleSignUp = () => {
-    navigation.navigate('Signup');
-  };
 
   // For initial user type selection
   if (!userType) {
@@ -84,7 +30,6 @@ export function Login({ navigation }: { navigation: any }) {
       <SafeAreaView style={styles.container}>
         <View style={styles.inner}>
           <View style={styles.logoContainer}>
-            <Image source={logo} style={styles.logo} resizeMode="contain" />
             <Text style={styles.logoText}>GoldenNest</Text>
           </View>
           
@@ -119,7 +64,6 @@ export function Login({ navigation }: { navigation: any }) {
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={styles.inner}>
             <View style={styles.logoContainer}>
-              <Image source={logo} style={styles.logo} resizeMode="contain" />
               <Text style={styles.logoText}>GoldenNest</Text>
             </View>
 
@@ -154,21 +98,28 @@ export function Login({ navigation }: { navigation: any }) {
               />
             </View>
 
-            <TouchableOpacity
-              style={styles.loginButton}
-              onPress={handleLogin}
-              disabled={isLoading}
-            >
-              <Text style={styles.loginButtonText}>
-                {isLoading ? 'Signing in...' : 'Sign In'}
-              </Text>
-            </TouchableOpacity>
+            {/* Login button using navigation Button component */}
+            <View style={styles.loginButtonContainer}>
+              {userType === 'caretaker' ? (
+                <Button
+                  screen="CaretakerLanding"
+                  disabled={isLoading || !username.trim() || !password.trim()}
+                >
+                  {isLoading ? 'Signing in...' : 'Sign In'}
+                </Button>
+              ) : (
+                <Button
+                  screen="SeniorLanding"
+                  disabled={isLoading || !username.trim() || !password.trim()}
+                >
+                  {isLoading ? 'Signing in...' : 'Sign In'}
+                </Button>
+              )}
+            </View>
 
             <View style={styles.signupContainer}>
               <Text style={styles.signupText}>Don't have an account? </Text>
-              <TouchableOpacity onPress={handleSignUp}>
-                <Text style={styles.signupLink}>Sign Up</Text>
-              </TouchableOpacity>
+              <Button screen="Signup">Sign Up</Button>
             </View>
           </View>
         </TouchableWithoutFeedback>
@@ -193,10 +144,6 @@ const styles = StyleSheet.create({
   logoContainer: {
     alignItems: 'center',
     marginBottom: 40,
-  },
-  logo: {
-    width: 120,
-    height: 120,
   },
   logoText: {
     fontSize: 32,
@@ -262,30 +209,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e0e0e0',
   },
-  loginButton: {
+  loginButtonContainer: {
+    marginTop: 24,
     backgroundColor: '#21B6A8',
     borderRadius: 10,
-    padding: 18,
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  loginButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
+    overflow: 'hidden',
   },
   signupContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
+    alignItems: 'center',
     marginTop: 24,
+    marginBottom: 40,
   },
   signupText: {
     fontSize: 16,
     color: '#666',
-  },
-  signupLink: {
-    fontSize: 16,
-    color: '#21B6A8',
-    fontWeight: '600',
-  },
+  }
 });
