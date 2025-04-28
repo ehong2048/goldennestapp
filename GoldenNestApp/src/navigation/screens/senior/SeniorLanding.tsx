@@ -36,7 +36,7 @@ export function SeniorLanding() {
   return (
     <SafeAreaView style={styles.wrapper}>
       <ScrollView contentContainerStyle={styles.container}>
-        {/* <Image source={require("./pic.png")} style={styles.welcomeImage} /> */}
+        <Image source={require("./welcomeImage.png")} style={styles.welcomeImage} />
         <Text style={styles.welcomeText}>Welcome, Grace!</Text>
         <View style={styles.separator} />
         <Text style={styles.sectionTitle1}>Today's Agenda</Text>
@@ -103,12 +103,12 @@ const styles = StyleSheet.create({
   //   padding: 12,
   //   zIndex: 10,
   // },
-  // welcomeImage: {
-  //   width: "100%",
-  //   height: 180,
-  //   borderRadius: 12,
-  //   marginBottom: 15,
-  // },
+  welcomeImage: {
+    width: "100%",
+    height: 180,
+    borderRadius: 12,
+    marginBottom: 15,
+  },
   welcomeText: {
     fontSize: 28,
     //fontFamily: fancyFont,
