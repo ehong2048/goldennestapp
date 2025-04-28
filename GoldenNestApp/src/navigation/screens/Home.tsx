@@ -11,6 +11,7 @@ export function Home() {
       </Button>
       <Button screen="Settings">Go to Settings</Button>
       <Button screen="AddEventDisplay">Go to AddEventDisplay</Button>
+      <Button screen="SeniorLanding">Go to SeniorLanding</Button>
     </View>
   );
 }

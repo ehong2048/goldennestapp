@@ -14,6 +14,8 @@ import { Settings } from './screens/Settings';
 import { Updates } from './screens/Updates';
 import { NotFound } from './screens/NotFound';
 import { AddEventDisplay } from './screens/caretaker/AddEventDisplay';
+import { SeniorLanding } from './screens/senior/SeniorLanding';
+
 
 const HomeTabs = createBottomTabNavigator({
   screens: {
@@ -96,6 +98,12 @@ const RootStack = createNativeStackNavigator({
       screen: AddEventDisplay,
       options: {
         title: 'Activity Hub Dashboard',
+      },
+    },
+    SeniorLanding: {
+      screen: SeniorLanding,
+      options: {
+        title: 'Senior Landing Page',
       },
     },
   },
