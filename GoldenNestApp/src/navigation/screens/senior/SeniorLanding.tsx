@@ -32,11 +32,11 @@ const todayAgenda: Event[] = [
 
 const suggestedActivities = ["📚 Library", "🌸 Garden Walk", "🧩 Puzzle Room"];
 
-const SeniorWelcomeBanner: React.FC = () => {
+export function SeniorLanding() {
   return (
     <SafeAreaView style={styles.wrapper}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Image source={require("./pic.png")} style={styles.welcomeImage} />
+        <Image source={require("./welcomeImage.png")} style={styles.welcomeImage} />
         <Text style={styles.welcomeText}>Welcome, Grace!</Text>
         <View style={styles.separator} />
         <Text style={styles.sectionTitle1}>Today's Agenda</Text>
@@ -94,15 +94,15 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
     alignItems: "center",
   },
-  emergencyButton: {
-    position: "absolute",
-    bottom: 30,
-    left: 20,
-    backgroundColor: "red",
-    borderRadius: 20,
-    padding: 12,
-    zIndex: 10,
-  },
+  // emergencyButton: {
+  //   position: "absolute",
+  //   bottom: 30,
+  //   left: 20,
+  //   backgroundColor: "red",
+  //   borderRadius: 20,
+  //   padding: 12,
+  //   zIndex: 10,
+  // },
   welcomeImage: {
     width: "100%",
     height: 180,
@@ -203,4 +203,3 @@ const styles = StyleSheet.create({
   },
 });
 
-export default SeniorWelcomeBanner;
