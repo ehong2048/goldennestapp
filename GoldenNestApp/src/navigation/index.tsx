@@ -15,6 +15,7 @@ import { Updates } from './screens/Updates';
 import { NotFound } from './screens/NotFound';
 import { AddEventDisplay } from './screens/caretaker/AddEventDisplay';
 import { SeniorLanding } from './screens/senior/SeniorLanding';
+import { CaretakerLanding } from './screens/caretaker/CaretakerLandingPage';
 
 
 const HomeTabs = createBottomTabNavigator({
@@ -104,6 +105,12 @@ const RootStack = createNativeStackNavigator({
       screen: SeniorLanding,
       options: {
         title: 'Senior Landing Page',
+      },
+    },
+    CaretakerLanding: {
+      screen: CaretakerLanding,
+      options: {
+        title: 'Caretaker Landing Page',
       },
     },
   },
