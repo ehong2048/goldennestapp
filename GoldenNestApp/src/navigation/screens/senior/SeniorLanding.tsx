@@ -12,12 +12,6 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from '../../../../config/supabaseClient';
 
-// gets today's date, which we need for determining the agenda for today
-// const today = new Date();
-
-// TEMPORARY: Hardcoded today's date for now
-const today = new Date('2025-04-28T09:00:00');
-const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
 
 // TEMPORARY: id for David Miller, hard-copied for now until login is linked to backend as well
 // refer to Supabase residents table to find his details
@@ -176,6 +170,12 @@ export async function fetchTodayAgenda(
 // ----------------------------------------------------------------------------------------
 
 export function SeniorLanding() {
+  // gets today's date, which we need for determining the agenda for today
+  // const today = new Date();
+
+  // TEMPORARY: Hardcoded today's date for now
+  const today = new Date('2025-04-28T09:00:00');
+  const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
 
   const [residentCalendarId, setCalendarId] = useState<string | undefined>(undefined);
   const [ActivityIds, setActivityIds] = useState<string[]>([]);
@@ -213,12 +213,12 @@ export function SeniorLanding() {
         <View style={styles.separator} />
         <Text style={styles.sectionTitle1}>Today's Agenda</Text>
         <Text style={styles.dateText}>
-          {new Date().toLocaleDateString("en-US", {
+          {today.toLocaleDateString("en-US", { weekday: "long" })}{", "}
+          {today.toLocaleDateString("en-US", {
             month: "long",
             day: "numeric",
             year: "numeric",
-          })}{" "}
-          {new Date().toLocaleDateString("en-US", { weekday: "long" })}
+          })}
         </Text>
 
         <View style={styles.table}>
