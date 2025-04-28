@@ -42,7 +42,7 @@ export function CaretakerLanding() {
             <View style={styles.buttonRow}>
                 <TouchableOpacity 
                 style={styles.actionButton}
-                // TODO: onPress={() => navigation.navigate('')}
+                onPress={() => navigation.navigate('ChoosePatient')}
                 >
                 <Text style={styles.emojiButton}>👥</Text>
                 <Text style={styles.buttonText}>Choose a Patient</Text>
@@ -58,7 +58,7 @@ export function CaretakerLanding() {
             <View style={styles.buttonRow}>
                 <TouchableOpacity 
                 style={styles.actionButton}
-                // TODO: onPress={() => navigation.navigate('')}
+                onPress={() => navigation.navigate('MasterCalendar')}
                 >
                 <Text style={styles.emojiButton}>🗓️</Text>
                 <Text style={styles.buttonText}>Go to Master Calendar</Text>
