@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.tsx",
   "scripts": {
-    "start": "expo start --dev-client",
+    "start": "expo start",
     "web": "expo start --web",
     "android": "expo run:android",
     "ios": "expo run:ios"
@@ -18,7 +18,6 @@
     "@supabase/supabase-js": "^2.49.4",
     "expo": "~52.0.11",
     "expo-asset": "~11.0.1",
-    "expo-dev-client": "~5.0.4",
     "expo-splash-screen": "~0.29.13",
     "expo-system-ui": "~4.0.4",
     "react": "18.3.1",
