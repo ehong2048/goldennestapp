@@ -16,10 +16,43 @@ import { NotFound } from './screens/NotFound';
 import { AddEventDisplay } from './screens/caretaker/AddEventDisplay';
 import { SeniorLanding } from './screens/senior/SeniorLanding';
 import { CaretakerLanding } from './screens/caretaker/CaretakerLandingPage';
+import { Login } from './screens/Login';
+import { Signup } from './screens/Signup';
+import { Questionnaire } from './screens/Questionnaire';
 
+
+// // Custom header button for logout
+// const LogoutButton = ({ navigation }) => (
+//   <TouchableOpacity 
+//     style={styles.logoutButton}
+//     onPress={() => navigation.navigate('Login')}
+//   >
+//     <Text style={styles.logoutButtonText}>Logout</Text>
+//   </TouchableOpacity>
+// );
 
 const HomeTabs = createBottomTabNavigator({
   screens: {
+    // Auth screens
+    Login: {
+      screen: Login,
+      options: {
+        headerShown: false,
+      },
+    },
+    Signup: {
+      screen: Signup,
+      options: {
+        headerShown: false,
+      },
+    },
+    Questionnaire: {
+      screen: Questionnaire,
+      options: {
+        headerTitle: 'Senior Questionnaire',
+        headerBackTitle: 'Back',
+      },
+    },
     Home: {
       screen: Home,
       options: {
