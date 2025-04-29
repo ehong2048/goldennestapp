@@ -23,7 +23,7 @@
 
 // // // Custom header button for logout
 // // const LogoutButton = ({ navigation }) => (
-// //   <TouchableOpacity 
+// //   <TouchableOpacity
 // //     style={styles.logoutButton}
 // //     onPress={() => navigation.navigate('Login')}
 // //   >
@@ -172,6 +172,7 @@ import { Updates } from './screens/Updates';
 import { NotFound } from './screens/NotFound';
 import { AddEventDisplay } from './screens/caretaker/AddEventDisplay';
 import { SeniorLanding } from './screens/senior/SeniorLanding';
+import  SeniorCalendar  from './screens/senior/SeniorCalendar';
 import { Login } from './screens/Login';
 import { Signup } from './screens/Signup';
 import { Questionnaire } from './screens/Questionnaire';
@@ -256,6 +257,12 @@ const RootStack = createNativeStackNavigator({
       screen: SeniorLanding,
       options: {
         title: 'Senior Landing Page',
+      },
+    },
+    SeniorCalendar: {
+      screen: SeniorCalendar,
+      options: {
+        title: 'SeniorCalendar',
       },
     },
     CaretakerLanding: {

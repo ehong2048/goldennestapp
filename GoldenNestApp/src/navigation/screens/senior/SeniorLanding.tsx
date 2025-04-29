@@ -1,21 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  SafeAreaView,
-  Image,
-  Platform,
-} from "react-native";
+import {View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, Image, Platform} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from '../../../../config/supabaseClient';
-
+import Checkbox from 'expo-checkbox';
+import { useNavigation } from '@react-navigation/native';
 
 // TEMPORARY: id for David Miller, hard-copied for now until login is linked to backend as well
 // refer to Supabase residents table to find his details
-const resident_id = "b4bce180-e290-432d-9c5b-27f00cd0e75a" 
+const resident_id = "b4bce180-e290-432d-9c5b-27f00cd0e75a"
 
 // TEMPORARY: hard-copied suggestions until AI feature is built
 const suggestedActivities = ["📚 Library", "🌸 Garden Walk", "🧩 Puzzle Room"];
@@ -28,8 +20,8 @@ const fancyFont = Platform.select({
 // This function takes the given resident_id, and fetches the corresponding resident_calendar_id and activity_ids
 // Note: each resident has 1 associated calendar_id and multiple activity_ids (depending on the events they signed up for)
 async function fetchResidentInfo(
-  resident_id: string, 
-  setCalendarId: (id: string) => void, 
+  resident_id: string,
+  setCalendarId: (id: string) => void,
   setActivityIds: (ids: string[]) => void
 ) {
   // Fetch the resident's calendar ID (only one per resident)
@@ -55,7 +47,6 @@ async function fetchResidentInfo(
   const activityIds = activityIdsRes.data ? activityIdsRes.data.map((activity) => activity.activity_id) : [];
   setActivityIds(activityIds); // Set multiple or empty activity IDs for all the activities they are signed up for
 }
-
 
 // This function takes the given resident_id, and fetches the resident's first name
 export async function fetchResidentName(
@@ -172,6 +163,7 @@ export async function fetchTodayAgenda(
 export function SeniorLanding() {
   // gets today's date, which we need for determining the agenda for today
   // const today = new Date();
+  const navigation = useNavigation();
 
   // TEMPORARY: Hardcoded today's date for now
   const today = new Date('2025-04-28T09:00:00');
@@ -187,20 +179,20 @@ export function SeniorLanding() {
 
     fetchData();
   }, [resident_id]);
-  
+
   const [firstName, setFirstName] = useState<string>("");
 
   useEffect(() => {
     fetchResidentName(resident_id, setFirstName);
   }, []);
-  
+
 
   // Local state to hold today's full agenda
   const [todayAgenda, setTodayAgenda] = useState<any[]>([]);
 
   useEffect(() => {
     fetchTodayAgenda(todayDateString, residentCalendarId, ActivityIds, setTodayAgenda);
-  }, [todayDateString, residentCalendarId, ActivityIds]);  
+  }, [todayDateString, residentCalendarId, ActivityIds]);
 
 
 
@@ -242,6 +234,18 @@ export function SeniorLanding() {
             </View>
           )}
         </View>
+
+        <TouchableOpacity
+          style={styles.calendarUnderTableButton}
+          onPress={() => navigation.navigate('SeniorCalendar', {
+            residentCalendarId,
+            residentActivityIds: ActivityIds,
+            todayDateString,
+          })}
+          >
+          <Text style={styles.calendarButtonText}>📅  View Full Calendar</Text>
+        </TouchableOpacity>
+
         <View style={styles.separator} />
         <Text style={styles.sectionTitle2}>You Might Be Interested In</Text>
         <View style={styles.suggestionsRow}>
@@ -249,6 +253,7 @@ export function SeniorLanding() {
             <Text key={index} style={styles.suggestionItem}>{activity}</Text>
           ))}
         </View>
+
       </ScrollView>
       <TouchableOpacity style={styles.emergencyButton}>
       <Ionicons name="alert-circle" size={16} color="white" />
@@ -303,11 +308,11 @@ const styles = StyleSheet.create({
     ...shadowStyle,
   },
   sectionTitle2: {
-  fontSize: 16, // smaller than sectionTitle
+  fontSize: 16,
   //fontFamily: fancyFont,
   fontWeight: "bold",
   alignSelf: "center",
-  marginTop: 40, // more space before this section
+  marginTop: 40,
   marginBottom: 20,
   color: "#333",
   ...shadowStyle,
@@ -318,6 +323,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     color: "#333",
   },
+
   emergencyButton: {
   position: "absolute",
   bottom: 30,
@@ -360,6 +366,30 @@ const styles = StyleSheet.create({
     textAlign: "center",
     //fontFamily: fancyFont,
   },
+
+  calendarUnderTableButton: {
+    marginTop: 30,
+    marginBottom: 20,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    backgroundColor: '#21B6A8',
+    borderRadius: 20,
+    alignItems: 'center',
+    alignSelf: 'center',
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+  },
+  calendarButtonText: {
+    fontSize: 15,
+    color: 'white',
+    fontWeight: 'bold',
+    letterSpacing: 1,
+  },
+
+
   suggestionsRow: {
     flexDirection: "row",
     justifyContent: "flex-start",
@@ -380,4 +410,3 @@ const styles = StyleSheet.create({
     color: '#888',
   },
 });
-
