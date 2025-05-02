@@ -3,13 +3,15 @@ import { StyleSheet, View, Text, TextInput, Button, ScrollView } from 'react-nat
 import { Calendar } from 'react-native-calendars';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { TouchableOpacity } from 'react-native';
+import { supabase } from '../../../../config/supabaseClient';
 
 export function AddEventDisplay() {
     // States for form inputs and events
     const [title, setTitle] = useState('');
+    const [location, setLoc] = useState('');
     const [date, setDate] = useState(new Date()); // Default to current date
     const [time, setTime] = useState(new Date()); // Default to current time
-    const [events, setEvents] = useState<{ title: string; date: string; time: string }[]>([]);
+    const [events, setEvents] = useState<{ title: string; date: string; time: string; loc: string }[]>([]);
     const [showDatePicker, setShowDatePicker] = useState(false); // For date picker visibility
     const [showTimePicker, setShowTimePicker] = useState(false); // For time picker visibility
 
@@ -35,15 +37,41 @@ export function AddEventDisplay() {
     };
 
     // Handle event submission
-    const handleAddEvent = () => {
-        if (title && date && time) {
-            const formattedDate = date.toISOString().split('T')[0]; // Format date as YYYY-MM-DD
-            const formattedTime = formatTime(time); // Format time
+    const handleAddEvent = async () => {
+        if (title && date && time && location) {
+            const isoDate = date.toISOString().split('T')[0]; // e.g., 2025-05-02
+            const isoTime = time.toISOString(); // Full ISO timestamp
 
-            setEvents([...events, { title, date: formattedDate, time: formattedTime }]);
-            setTitle('');
-            setDate(new Date()); // Reset date after submission
-            setTime(new Date()); // Reset time after submission
+            // Combine date and time into one Date object
+            const combinedDateTime = new Date(
+                date.getFullYear(),
+                date.getMonth(),
+                date.getDate(),
+                time.getHours(),
+                time.getMinutes()
+            );
+
+            const isoDateTime = combinedDateTime.toISOString(); // Full ISO string with date + time
+            console.log("Date:", isoDateTime);
+
+            const { data, error } = await supabase.from('activities').insert([
+                {
+                    activity_name: title,
+                    time: isoDateTime, // now includes both date and time
+                    location: location || 'Common Area',
+                    caretaker_id: '8d31e080-6afc-4512-8c26-b640fc0e7d3c'
+                }
+            ]);
+
+            if (error) {
+                console.error("Error inserting event:", error);
+            } else {
+                console.log("Event added:", data);
+                setEvents([...events, { title, date: isoDate, time: formatTime(time), loc: location }]);
+                setTitle('');
+                setDate(new Date());
+                setTime(new Date());
+            }
         }
     };
 
@@ -92,6 +120,14 @@ export function AddEventDisplay() {
                     placeholderTextColor="#aaa"
                 />
 
+                <TextInput
+                    placeholder="Location"
+                    value={location}
+                    onChangeText={setLoc}
+                    style={styles.input}
+                    placeholderTextColor="#aaa"
+                />
+
                 <View style={styles.formTime}>
                     <Text style={styles.timeText}>Date: </Text>
                     <DateTimePicker
@@ -135,9 +171,10 @@ export function AddEventDisplay() {
             <View style={styles.eventList}>
                 <Text style={styles.sectionHeader}>Upcoming Events</Text>
                 {events.length > 0 ? (
-                    events.map((event: { date: any; time: any; title: any; }, index: any) => (
+                    events.map((event: { date: any; time: any; title: any; loc: any; }, index: any) => (
                         <View key={index} style={styles.eventItem}>
                             <Text style={styles.eventText}>Day: {event.date}</Text>
+                            <Text style={styles.eventText}>Location: {event.loc}</Text>
                             <Text style={styles.eventText}>Time: {event.time}</Text>
                             <Text style={styles.eventTitle}>{event.title}</Text>
                         </View>
