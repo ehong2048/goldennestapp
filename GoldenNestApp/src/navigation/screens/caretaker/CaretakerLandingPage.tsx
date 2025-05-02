@@ -1,29 +1,179 @@
 // Caretaker landing page: first page caretakers go to once logged in
 
-import React, { useState } from 'react';
-import { StyleSheet, View, Text, TextInput, Button, ScrollView, Image, Dimensions} from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, View, Text, TextInput, Button, ScrollView, Image, Dimensions } from 'react-native';
 import { TouchableOpacity } from 'react-native';
 import Checkbox from 'expo-checkbox';
 import { useNavigation } from '@react-navigation/native';
+import { supabase } from '../../../../config/supabaseClient';
 
 type Event = {
-    emoji: string;
+    patient_name: string;
     name: string;
     time: string;
     location: string;
     checkbox: boolean;
-  };
-  
-const todayAgenda = [
-{ emoji: "", name: "Give Mike 2mg of Lorazepam", time: "8:00 AM", location: "Room 202", checkbox: false},
-{ emoji: "", name: "Serve breakfast", time: "10:00 AM", location: "Cafeteria", checkbox: false },
-{ emoji: "", name: "Give Emie 5mg of Amlodipine", time: "2:00 PM", location: "Art Room", checkbox: false },
-{ emoji: "", name: "Physical Therapy Community Session", time: "4:00 PM", location: "Therapy Center", checkbox: false},
-];
+};
+
+type AgendaItem = {
+    patient_name: string;
+    name: string;
+    time: string;
+    location: string;
+    checkbox: boolean;
+};
+
+// Hardcoded for now, will change later
+const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
+const patient_name = "David Miller"
+
+// This function takes the given caretaker_id, and fetches the caretaker's first name
+export async function fetchResidentName(
+    caretaker_id: string,
+    setFirstName: (name: string) => void
+) {
+    const { data, error } = await supabase
+        .from('caretakers')
+        .select('name')
+        .eq('caretaker_id', caretaker_id)
+        .single();
+
+    if (error) {
+        console.error("Error fetching resident's name:", error);
+    } else if (data?.name) {
+        const parts = data.name.split(" ");
+        if (parts.length >= 2) {
+            const first = `${parts[0]} ${parts[1]}`; // e.g., "Dr. Sarah"
+            setFirstName(first);
+        } else {
+            setFirstName(parts[0]); // fallback in case only one part exists
+        }
+    }
+}
+
+// This function takes today's date and caretaker_id,
+// and fetches all medications, activities, and events associated with that caretaker
+export async function fetchTodayAgendaByCaretaker(
+    todayDateString: string,
+    caretakerId: string,
+    setTodayAgenda: (events: any[]) => void
+) {
+    if (!caretakerId) {
+        return; // Prevent the query from running
+    }
+
+    const todayStart = `${todayDateString}T00:00:00`;
+    const todayEnd = `${todayDateString}T23:59:59`;
+
+    const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.all([
+        supabase
+            .from('medicines')
+            .select('*')
+            .gte('time', todayStart)
+            .lte('time', todayEnd)
+            .eq('caretaker_id', caretakerId),
+
+        supabase
+            .from('physical_therapies')
+            .select('*')
+            .gte('time', todayStart)
+            .lte('time', todayEnd)
+            .eq('caretaker_id', caretakerId),
+
+        supabase
+            .from('family_visits')
+            .select('*')
+            .gte('time', todayStart)
+            .lte('time', todayEnd)
+            .eq('caretaker_id', caretakerId),
+
+        supabase
+            .from('activities')
+            .select('*')
+            .gte('time', todayStart)
+            .lte('time', todayEnd)
+            .eq('caretaker_id', caretakerId),
+    ]);
+
+    // Combine and sort the agenda by time
+    if (medicationsRes.error || therapiesRes.error || visitsRes.error || activitiesRes.error) {
+        console.error("Error fetching today's data:", medicationsRes.error, therapiesRes.error, visitsRes.error, activitiesRes.error);
+    } else {
+        const allEvents = [
+            ...(medicationsRes.data ?? []).map((med) => ({
+                name: med.medication_name,
+                time: new Date(med.time),
+                location: med.location || "Resident Room",
+                patient_name: patient_name,
+            })),
+            ...(therapiesRes.data ?? []).map((therapy) => ({
+                name: therapy.therapy_type,
+                time: new Date(therapy.time),
+                location: therapy.location || "Therapy Room",
+                patient_name: patient_name,
+            })),
+            ...(visitsRes.data ?? []).map((visit) => ({
+                name: `Visit: ${visit.relationships}`,
+                time: new Date(visit.time),
+                location: visit.location || "Lobby",
+                patient_name: patient_name,
+            })),
+            ...(activitiesRes.data ?? []).map((activity) => ({
+                name: activity.activity_name,
+                time: new Date(activity.time),
+                location: activity.location || "Common Area",
+                patient_name: patient_name,
+            })),
+        ];
+
+        // Sort by time
+        allEvents.sort((a, b) => a.time.getTime() - b.time.getTime());
+
+        // Format time
+        const formattedEvents = allEvents.map((event) => ({
+            ...event,
+            time: event.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        }));
+
+        setTodayAgenda(formattedEvents);
+    }
+}
+
 
 export function CaretakerLanding() {
-    const navigation = useNavigation(); 
-    const [agenda, setAgenda] = useState(todayAgenda);
+    const navigation = useNavigation();
+    const [agenda, setAgenda] = useState<AgendaItem[]>([]);
+
+    // ------ fetch backend data START --------- //
+    // Replace with actual caretaker ID logic (e.g., from auth context or props)
+    const caretakerId = caretaker_id;
+
+    // Fetch caretaker agenda
+    useEffect(() => {
+        // TEMPORARY: Hardcoded today's date for now
+        const today = new Date('2025-04-28T09:00:00');
+        const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
+        fetchTodayAgendaByCaretaker(todayDateString, caretakerId, (events) => {
+            // Optionally: Add emoji, name mapping, checkbox defaults
+            const enriched = events.map(event => ({
+                ...event,
+                patient_name: event.patient_name + "\n",
+                name: event.name || 'Untitled',
+                checkbox: false,
+                location: event.location || 'N/A'
+            }));
+            setAgenda(enriched);
+        });
+    }, [caretakerId]);
+
+    // Fetch caretaker name
+    const [firstName, setFirstName] = useState<string>("");
+
+    useEffect(() => {
+        fetchResidentName(caretaker_id, setFirstName);
+    }, []);
+
+    // ------ fetch backend data END --------- //
 
     // Handle checkbox toggle
     const toggleCheckbox = (index: number, value: boolean) => {
@@ -35,33 +185,33 @@ export function CaretakerLanding() {
     return (
         <ScrollView style={styles.container}>
             <Image source={require("./images/welcomeimg.png")} style={styles.welcomeImage} />
-            <Text style={styles.welcomeText}>Welcome, Katie! </Text>
+            <Text style={styles.welcomeText}>Welcome, {firstName}! </Text>
             <View style={styles.separator} />
 
             <Text style={styles.sectionTitle1}>What would you like to do? </Text>
             <View style={styles.buttonRow}>
-                <TouchableOpacity 
-                style={styles.actionButton}
-                onPress={() => navigation.navigate('ChoosePatient')}
+                <TouchableOpacity
+                    style={styles.actionButton}
+                    onPress={() => navigation.navigate('ChoosePatient')}
                 >
-                <Text style={styles.emojiButton}>👥</Text>
-                <Text style={styles.buttonText}>Choose a Patient</Text>
+                    <Text style={styles.emojiButton}>👥</Text>
+                    <Text style={styles.buttonText}>Choose a Patient</Text>
                 </TouchableOpacity>
-                <TouchableOpacity 
-                style={styles.actionButton}
-                onPress={() => navigation.navigate('AddEventDisplay')}
+                <TouchableOpacity
+                    style={styles.actionButton}
+                    onPress={() => navigation.navigate('AddEventDisplay')}
                 >
-                <Text style={styles.emojiButton}>🎉</Text>
-                <Text style={styles.buttonText}>Plan an Event</Text>
+                    <Text style={styles.emojiButton}>🎉</Text>
+                    <Text style={styles.buttonText}>Plan an Event</Text>
                 </TouchableOpacity>
             </View>
             <View style={styles.buttonRow}>
-                <TouchableOpacity 
-                style={styles.actionButton}
-                onPress={() => navigation.navigate('MasterCalendar')}
+                <TouchableOpacity
+                    style={styles.actionButton}
+                    onPress={() => navigation.navigate('MasterCalendar')}
                 >
-                <Text style={styles.emojiButton}>🗓️</Text>
-                <Text style={styles.buttonText}>Go to Master Calendar</Text>
+                    <Text style={styles.emojiButton}>🗓️</Text>
+                    <Text style={styles.buttonText}>Go to Master Calendar</Text>
                 </TouchableOpacity>
             </View>
             <View style={styles.separator} />
@@ -75,7 +225,10 @@ export function CaretakerLanding() {
                 </View>
                 {agenda.map((event, index) => (
                     <View key={index} style={styles.tableRow}>
-                        <Text style={styles.cell}>{`${event.emoji} ${event.name}`}</Text>
+                        <Text style={styles.cell}>
+                            <Text style={{ fontWeight: 'bold' }}>{event.patient_name}</Text>{" "}
+                            {event.name}
+                        </Text>
                         <Text style={styles.cell}>{event.time}</Text>
                         <Text style={styles.locationCell}>{event.location}</Text>
                         <View style={styles.cellcheckbox}>
@@ -98,7 +251,7 @@ const shadowStyle = {
     textShadowColor: "#aaa",
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
-  };
+};
 
 const styles = StyleSheet.create({
     container: {
