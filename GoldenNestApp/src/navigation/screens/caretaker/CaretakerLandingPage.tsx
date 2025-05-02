@@ -1,19 +1,13 @@
 // Caretaker landing page: first page caretakers go to once logged in
 
 import React, { useState, useEffect } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback } from 'react';
 import { StyleSheet, View, Text, TextInput, Button, ScrollView, Image, Dimensions } from 'react-native';
 import { TouchableOpacity } from 'react-native';
 import Checkbox from 'expo-checkbox';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../../../../config/supabaseClient';
-
-type Event = {
-    patient_name: string;
-    name: string;
-    time: string;
-    location: string;
-    checkbox: boolean;
-};
 
 type AgendaItem = {
     patient_name: string;
@@ -21,6 +15,7 @@ type AgendaItem = {
     time: string;
     location: string;
     checkbox: boolean;
+    event_type: string;
 };
 
 // Hardcoded for now, will change later
@@ -105,24 +100,28 @@ export async function fetchTodayAgendaByCaretaker(
                 time: new Date(med.time),
                 location: med.location || "Resident Room",
                 patient_name: patient_name,
+                event_type: "medication",
             })),
             ...(therapiesRes.data ?? []).map((therapy) => ({
                 name: therapy.therapy_type,
                 time: new Date(therapy.time),
                 location: therapy.location || "Therapy Room",
                 patient_name: patient_name,
+                event_type: "therapy",
             })),
             ...(visitsRes.data ?? []).map((visit) => ({
                 name: `Visit: ${visit.relationships}`,
                 time: new Date(visit.time),
                 location: visit.location || "Lobby",
                 patient_name: patient_name,
+                event_type: "visit",
             })),
             ...(activitiesRes.data ?? []).map((activity) => ({
                 name: activity.activity_name,
                 time: new Date(activity.time),
                 location: activity.location || "Common Area",
-                patient_name: patient_name,
+                patient_name: null,
+                event_type: "activity",
             })),
         ];
 
@@ -148,23 +147,28 @@ export function CaretakerLanding() {
     // Replace with actual caretaker ID logic (e.g., from auth context or props)
     const caretakerId = caretaker_id;
 
-    // Fetch caretaker agenda
-    useEffect(() => {
-        // TEMPORARY: Hardcoded today's date for now
-        const today = new Date('2025-04-28T09:00:00');
-        const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
-        fetchTodayAgendaByCaretaker(todayDateString, caretakerId, (events) => {
-            // Optionally: Add emoji, name mapping, checkbox defaults
-            const enriched = events.map(event => ({
-                ...event,
-                patient_name: event.patient_name + "\n",
-                name: event.name || 'Untitled',
-                checkbox: false,
-                location: event.location || 'N/A'
-            }));
-            setAgenda(enriched);
-        });
-    }, [caretakerId]);
+    useFocusEffect(
+        useCallback(() => {
+            // TEMPORARY: Hardcoded today's date for now
+            const today = new Date('2025-04-28T09:00:00');
+            const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
+
+            fetchTodayAgendaByCaretaker(todayDateString, caretakerId, (events) => {
+                const enriched = events.map(event => ({
+                    ...event,
+                    patient_name: event.patient_name ? event.patient_name + "\n" : "",
+                    name: event.name || 'Untitled',
+                    checkbox: false,
+                    location: event.location || 'N/A'
+                }));
+                setAgenda(enriched);
+            });
+
+            // No cleanup needed
+            return () => { };
+        }, [caretakerId])
+    );
+
 
     // Fetch caretaker name
     const [firstName, setFirstName] = useState<string>("");
@@ -226,8 +230,13 @@ export function CaretakerLanding() {
                 {agenda.map((event, index) => (
                     <View key={index} style={styles.tableRow}>
                         <Text style={styles.cell}>
-                            <Text style={{ fontWeight: 'bold' }}>{event.patient_name}</Text>{" "}
-                            {event.name}
+                            {event.event_type !== "activity" ? ( // Only include patient name if non-activity type event
+                                <>
+                                    <Text style={{ fontWeight: "bold" }}>{event.patient_name}</Text> {event.name}
+                                </>
+                            ) : (
+                                event.name
+                            )}
                         </Text>
                         <Text style={styles.cell}>{event.time}</Text>
                         <Text style={styles.locationCell}>{event.location}</Text>
