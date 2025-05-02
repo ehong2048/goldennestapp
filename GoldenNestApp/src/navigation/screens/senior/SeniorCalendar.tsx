@@ -2,8 +2,9 @@
 import React, { useState, useEffect } from 'react';
 import { SafeAreaView, Text, View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Calendar } from 'react-native-calendars';
-import { fetchTodayAgenda } from './SeniorLanding'; 
+import { fetchTodayAgenda } from './SeniorLanding';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import { styles } from './SeniorLanding.styles';
 
 export default function SeniorCalendar() {
   const route = useRoute();
@@ -22,12 +23,13 @@ export default function SeniorCalendar() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container2}>
       <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
         <Text style={styles.backButtonText}>← Back</Text>
       </TouchableOpacity>
 
       <Calendar
+        style={styles.calendar}
         onDayPress={(day) => {
           setSelectedDate(day.dateString);
         }}
@@ -51,37 +53,3 @@ export default function SeniorCalendar() {
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  backButton: {
-    padding: 10,
-  },
-  backButtonText: {
-    fontSize: 18,
-    color: '#4682B4',
-  },
-  eventItem: {
-    marginBottom: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ddd',
-    paddingBottom: 10,
-  },
-  eventTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  eventTime: {
-    fontSize: 14,
-    color: '#666',
-  },
-  noEventsText: {
-    fontSize: 16,
-    color: '#999',
-    textAlign: 'center',
-    marginTop: 20,
-  },
-});

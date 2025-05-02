@@ -1,28 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import {View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, Image, Platform} from "react-native";
+import {View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, Image} from "react-native";
+import { Platform, Linking, Alert } from 'react-native';
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from '../../../../config/supabaseClient';
 import Checkbox from 'expo-checkbox';
 import { useNavigation } from '@react-navigation/native';
+import { styles } from './SeniorLanding.styles';
 
 // TEMPORARY: id for David Miller, hard-copied for now until login is linked to backend as well
 // refer to Supabase residents table to find his details
 const resident_id = "b4bce180-e290-432d-9c5b-27f00cd0e75a"
+// Hardcoded for now, will change later
+const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
 
 // TEMPORARY: hard-copied suggestions until AI feature is built
 const suggestedActivities = ["📚 Library", "🌸 Garden Walk", "🧩 Puzzle Room"];
-
-const fancyFont = Platform.select({
-  ios: "Snell Roundhand",
-  android: "cursive",
-});
 
 // This function takes the given resident_id, and fetches the corresponding resident_calendar_id and activity_ids
 // Note: each resident has 1 associated calendar_id and multiple activity_ids (depending on the events they signed up for)
 async function fetchResidentInfo(
   resident_id: string,
   setCalendarId: (id: string) => void,
-  setActivityIds: (ids: string[]) => void
+  setCaretakerId: (id: string) => void,
+  setActivityIds: (ids: string[]) => void,
 ) {
   // Fetch the resident's calendar ID (only one per resident)
   const residentCalendarRes = await supabase
@@ -30,6 +30,14 @@ async function fetchResidentInfo(
     .select('id')
     .eq('resident_id', resident_id)
     .single(); // We expect only one result
+
+  // Fetch the resident's caretaker ID (only one per resident)
+  const residentCaretakerRes = await supabase
+    .from('resident_caretaker_assignments')
+    .select('caretaker_id')
+    .eq('resident_id', resident_id)
+    .single(); // One resident has one caretaker
+  //const caretaker_id = residentCaretakerRes.data?.caretaker_id;
 
   // Fetch the resident's activity IDs (multiple per resident)
   const activityIdsRes = await supabase
@@ -42,6 +50,13 @@ async function fetchResidentInfo(
     setCalendarId(residentCalendarRes.data.id); // Set single calendar ID
   } else {
     console.error("No calendar found for resident:", resident_id);
+  }
+
+  // Set caretaker id
+  if (residentCaretakerRes.data) {
+    setCaretakerId(residentCaretakerRes.data.caretaker_id); // Set single caretaker ID
+  } else {
+    console.error("No caretaker found for resident:", resident_id);
   }
 
   const activityIds = activityIdsRes.data ? activityIdsRes.data.map((activity) => activity.activity_id) : [];
@@ -155,7 +170,19 @@ export async function fetchTodayAgenda(
   }
 }
 
+//Fectch Caretake assigned activities
+async function fetchCaretakerActivities(setCaretakerActivities: (a: any[]) => void) {
+  const res = await supabase
+    .from('activities')
+    .select('*')
+    .eq('caretaker_id', caretaker_id);
 
+  if (!res.error) setCaretakerActivities(res.data);
+  else {
+    console.error("Error fetching caretaker activities:", res.error);
+    setCaretakerActivities([]);
+  }
+}
 
 
 // ----------------------------------------------------------------------------------------
@@ -170,11 +197,60 @@ export function SeniorLanding() {
   const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
 
   const [residentCalendarId, setCalendarId] = useState<string | undefined>(undefined);
+  const [residentCaretakerId, setCaretakerId] = useState<string | undefined>(undefined);
   const [ActivityIds, setActivityIds] = useState<string[]>([]);
+  const [caretakerActivities, setCaretakerActivities] = useState<any[]>([]);
+  const [selectedFutureActivities, setSelectedFutureActivities] = useState<{ [key: string]: boolean }>({});
+
+  //To handle checkbox selections of activities (activity: true=>selected; false=>unselected)
+  const toggleActivitySelection = (id) => {
+    setSelectedFutureActivities((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  //Check selected activities, Update database (will thoroughly test later)
+  const handleAddSelectedActivities = async () => {
+    const selectedIds = Object.keys(selectedFutureActivities).filter((id) => selectedFutureActivities[id]);
+    if (!resident_id || selectedIds.length === 0) {
+      if (Platform.OS === 'web'){
+        alert("No activities selected");
+        return;} else {
+          Alert.alert("No activities selected")
+        }
+      }
+    // Insert or update the records to database:
+    // If (resident_id, activity_id) already exists, do nothing; if not, insert it.
+    const { error } = await supabase
+      .from('resident_activity_signups')
+      .upsert(
+          selectedIds.map((id) => ({
+            resident_id: resident_id,
+            activity_id: id,
+        })),
+        { onConflict: ['resident_id', 'activity_id'] } //Avoid inserting duplicates
+      );
+
+    //To check for conflicts in day/time (Will add later)
+
+    // Alert messages for error or confirmation
+    if (error) {
+        if (Platform.OS === 'web'){
+          alert("Insert failed")
+          //alert(error.message);
+        } else {
+          Alert.alert("Insert failed")
+        }
+      } else {
+        if (Platform.OS === 'web'){
+          alert("Great choices! The selected activities have been added to your calendar.");
+        } else {
+          Alert.alert("Great choices! The selected activities have been added to your calendar.");
+        }
+      }
+    };
 
   useEffect(() => {
     const fetchData = async () => {
-      await fetchResidentInfo(resident_id, setCalendarId, setActivityIds);
+      await fetchResidentInfo(resident_id, setCalendarId, setCaretakerId, setActivityIds);
     };
 
     fetchData();
@@ -186,7 +262,6 @@ export function SeniorLanding() {
     fetchResidentName(resident_id, setFirstName);
   }, []);
 
-
   // Local state to hold today's full agenda
   const [todayAgenda, setTodayAgenda] = useState<any[]>([]);
 
@@ -194,12 +269,13 @@ export function SeniorLanding() {
     fetchTodayAgenda(todayDateString, residentCalendarId, ActivityIds, setTodayAgenda);
   }, [todayDateString, residentCalendarId, ActivityIds]);
 
-
-
+  useEffect(() => {
+    fetchCaretakerActivities(setCaretakerActivities);
+  }, []);
 
   return (
     <SafeAreaView style={styles.wrapper}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container1}>
         <Image source={require("./welcomeImage.png")} style={styles.welcomeImage} />
         <Text style={styles.welcomeText}>Welcome, {firstName}!</Text>
         <View style={styles.separator} />
@@ -235,178 +311,72 @@ export function SeniorLanding() {
           )}
         </View>
 
-        <TouchableOpacity
-          style={styles.calendarUnderTableButton}
-          onPress={() => navigation.navigate('SeniorCalendar', {
-            residentCalendarId,
-            residentActivityIds: ActivityIds,
-            todayDateString,
-          })}
-          >
-          <Text style={styles.calendarButtonText}>📅  View Full Calendar</Text>
-        </TouchableOpacity>
-
-        <View style={styles.separator} />
-        <Text style={styles.sectionTitle2}>You Might Be Interested In</Text>
-        <View style={styles.suggestionsRow}>
-          {suggestedActivities.map((activity, index) => (
-            <Text key={index} style={styles.suggestionItem}>{activity}</Text>
-          ))}
+        <View style={styles.buttonRow}>
+          
+          <View style={styles.centeredCalendarWrapper}>
+            <TouchableOpacity
+              style={styles.calendarUnderTableButton}
+              onPress={() => navigation.navigate('SeniorCalendar', {
+                residentCalendarId,
+                residentActivityIds: ActivityIds,
+                todayDateString,
+              })}
+            >
+              <Text style={styles.calendarButtonText}>📅  Full Calendar</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
+        <View style={styles.separator} />
+        <Text style={styles.sectionTitle2}>You Might Be Interested In </Text>
+        {caretakerActivities.length > 0 && (
+          <>
+          <View style={styles.table}>
+          <View style={styles.tableHeader}>
+            <Text style={[styles.headerCell, { flex: 2 }]}>Event</Text>
+            <Text style={[styles.headerCell, { flex: 4 }]}>Description</Text>
+            <Text style={[styles.headerCell, { flex: 2 }]}>Day/Time</Text>
+            <Text style={[styles.headerCell, { flex: 2 }]}>Location</Text>
+            <Text style={[styles.headerCell, { flex: 0.3}]}>Select</Text>
+          </View>
+
+          {caretakerActivities.map((caretakeractivity, index) => (
+            <View key={index} style={styles.tableRow}>
+              <Text style={[styles.cell,{ flex: 2 }]}>{caretakeractivity.activity_name}</Text>
+              <Text style={[styles.cell,{ flex: 4 }]}>{caretakeractivity.description || '-'}</Text>
+              <Text style={[styles.cell,{ flex: 2 }]}>
+              {new Date(caretakeractivity.time).toLocaleString([], {
+                month: 'numeric',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+              })}
+              </Text>
+              <Text style={[styles.cell,{ flex: 2 }]}>{caretakeractivity.location || 'Common Area'}</Text>
+              <View style={[styles.cell,{ flex: 0.3 }]}>
+              <Checkbox
+                value={!!selectedFutureActivities[caretakeractivity.id]}
+                onValueChange={() => toggleActivitySelection(caretakeractivity.id)}
+              />
+              </View>
+              </View>
+            ))}
+
+            </View>
+            <TouchableOpacity
+              style={[styles.calendarUnderTableButton, { marginTop: 20 }]}
+              onPress={handleAddSelectedActivities}
+              >
+              <Text style={styles.calendarButtonText}>Add Selected Activities to Calendar</Text>
+            </TouchableOpacity>
+
+            </>
+
+          )}
+
       </ScrollView>
-      <TouchableOpacity style={styles.emergencyButton}>
-      <Ionicons name="alert-circle" size={16} color="white" />
-      </TouchableOpacity>
+
     </SafeAreaView>
   );
 };
-
-const shadowStyle = {
-  textShadowColor: "#aaa",
-  textShadowOffset: { width: 1, height: 1 },
-  textShadowRadius: 2,
-};
-
-const styles = StyleSheet.create({
-  wrapper: {
-    flex: 1,
-    backgroundColor: "#fff",
-  },
-  container: {
-    padding: 20,
-    paddingBottom: 100,
-    alignItems: "center",
-  },
-  welcomeImage: {
-    width: "100%",
-    height: 180,
-    borderRadius: 12,
-    marginBottom: 15,
-  },
-  welcomeText: {
-    fontSize: 28,
-    //fontFamily: fancyFont,
-    textAlign: "center",
-    marginBottom: 10,
-    fontWeight: "bold",
-    ...shadowStyle,
-  },
-  separator: {
-    height: 1,
-    backgroundColor: "#ccc",
-    marginVertical: 10,
-    alignSelf: "stretch",
-  },
-  sectionTitle1: {
-    fontSize: 22,
-    //fontFamily: fancyFont,
-    marginVertical: 10,
-    alignSelf: "center",
-    fontWeight: "bold",
-    color: "#333",
-    ...shadowStyle,
-  },
-  sectionTitle2: {
-  fontSize: 16,
-  //fontFamily: fancyFont,
-  fontWeight: "bold",
-  alignSelf: "center",
-  marginTop: 40,
-  marginBottom: 20,
-  color: "#333",
-  ...shadowStyle,
-  },
-  dateText: {
-    fontSize: 12,
-    //fontFamily: fancyFont,
-    marginBottom: 20,
-    color: "#333",
-  },
-
-  emergencyButton: {
-  position: "absolute",
-  bottom: 30,
-  left: 20,
-  backgroundColor: "red",
-  borderRadius: 6,          // square-ish with a soft curve
-  width: 30,
-  height: 30,
-  justifyContent: "center",
-  alignItems: "center",
-  zIndex: 10,
-  },
-  table: {
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    overflow: "hidden",
-    width: "100%",
-  },
-  tableHeader: {
-    flexDirection: "row",
-    backgroundColor: "#f2f2f2",
-  },
-  tableRow: {
-    flexDirection: "row",
-    borderTopWidth: 1,
-    borderTopColor: "#e0e0e0",
-  },
-  headerCell: {
-    flex: 1,
-    padding: 10,
-    textAlign: "center",
-    //fontFamily: fancyFont,
-    fontWeight: "bold",
-    ...shadowStyle,
-  },
-  cell: {
-    flex: 1,
-    padding: 10,
-    textAlign: "center",
-    //fontFamily: fancyFont,
-  },
-
-  calendarUnderTableButton: {
-    marginTop: 30,
-    marginBottom: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    backgroundColor: '#21B6A8',
-    borderRadius: 20,
-    alignItems: 'center',
-    alignSelf: 'center',
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-  },
-  calendarButtonText: {
-    fontSize: 15,
-    color: 'white',
-    fontWeight: 'bold',
-    letterSpacing: 1,
-  },
-
-
-  suggestionsRow: {
-    flexDirection: "row",
-    justifyContent: "flex-start",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  suggestionItem: {
-    fontSize: 14,
-    marginRight: 12,
-    //fontFamily: fancyFont,
-  },
-  noEventsRow: {
-    paddingVertical: 20,
-    alignItems: 'center',
-  },
-  noEventsText: {
-    fontSize: 16,
-    color: '#888',
-  },
-});
