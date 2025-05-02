@@ -1,39 +1,19 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Calendar } from 'react-native-calendars';
-
-// Example events
-const DEMO_EVENTS = [
-  {
-    patientName: 'David Miller',
-    activity: 'Morning Walk',
-    date: '2024-06-01',
-    time: '09:00',
-    location: 'Garden',
-  },
-  {
-    patientName: 'Sarah Lee',
-    activity: 'Medication',
-    date: '2024-06-01',
-    time: '10:00',
-    location: 'Room 102',
-  },
-  {
-    patientName: 'Maria Garcia',
-    activity: 'Art Class',
-    date: '2024-06-02',
-    time: '14:00',
-    location: 'Art Room',
-  },
-];
+import { useCalendar } from '../../../context/CalendarContext';
 
 export default function MasterCalendar() {
+  const { events, removeEvent } = useCalendar();
   const [selectedDate, setSelectedDate] = useState('');
-  const [events] = useState(DEMO_EVENTS);
 
   // Mark dates with events
   const markedDates = events.reduce((acc, event) => {
-    acc[event.date] = { marked: true, dotColor: '#ebc034' };
+    acc[event.date] = { 
+      marked: true, 
+      dotColor: event.type === 'medication' ? '#ff6b6b' : '#ebc034',
+      type: event.type
+    };
     return acc;
   }, {} as Record<string, any>);
 
@@ -42,31 +22,118 @@ export default function MasterCalendar() {
     ? events.filter(event => event.date === selectedDate)
     : [];
 
+  const handleDeleteEvent = (id: string) => {
+    removeEvent(id);
+  };
+
   return (
-    <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', padding: 20 }}>
-      <Text style={{ fontSize: 20, marginBottom: 10 }}>Master Calendar</Text>
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.title}>Master Calendar</Text>
       <Calendar
         onDayPress={day => setSelectedDate(day.dateString)}
         markedDates={{
           ...markedDates,
           ...(selectedDate ? { [selectedDate]: { selected: true, marked: true, selectedColor: '#ebc034' } } : {}),
         }}
-        style={{ marginBottom: 20, width: 350 }}
+        style={styles.calendar}
+        theme={{
+          selectedDayBackgroundColor: '#ebc034',
+          todayTextColor: '#ebc034',
+          dotColor: '#ebc034',
+          arrowColor: '#ebc034',
+        }}
       />
-      <Text style={{ fontSize: 16, marginBottom: 10 }}>
+      <Text style={styles.sectionTitle}>
         {selectedDate ? `Events for ${selectedDate}` : 'Select a date to see events'}
       </Text>
       {selectedDate && eventsForSelectedDate.length === 0 && (
-        <Text>No events scheduled for this day.</Text>
+        <Text style={styles.noEvents}>No events scheduled for this day.</Text>
       )}
-      {eventsForSelectedDate.map((event, idx) => (
-        <View key={idx} style={{ marginTop: 10, padding: 10, borderWidth: 1, borderColor: '#eee', borderRadius: 8, width: 300 }}>
-          <Text>Patient: {event.patientName}</Text>
-          <Text>Activity: {event.activity}</Text>
-          <Text>Time: {event.time}</Text>
-          <Text>Location: {event.location}</Text>
+      {eventsForSelectedDate.map((event) => (
+        <View key={event.id} style={styles.eventCard}>
+          <View style={styles.eventHeader}>
+            <Text style={styles.patientName}>{event.patientName}</Text>
+            <TouchableOpacity onPress={() => handleDeleteEvent(event.id)}>
+              <Text style={styles.deleteButton}>×</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.eventType}>
+            {event.type === 'medication' ? '💊 Medication' : '📅 Event'}: {event.activity}
+          </Text>
+          <Text style={styles.eventTime}>⏰ {event.time}</Text>
+          <Text style={styles.eventLocation}>📍 {event.location}</Text>
         </View>
       ))}
     </ScrollView>
   );
-} 
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flexGrow: 1,
+    padding: 20,
+    backgroundColor: '#fff',
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  calendar: {
+    marginBottom: 20,
+    width: '100%',
+    borderRadius: 10,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 15,
+  },
+  noEvents: {
+    textAlign: 'center',
+    color: '#666',
+    marginTop: 20,
+  },
+  eventCard: {
+    backgroundColor: '#f8f8f8',
+    padding: 15,
+    borderRadius: 10,
+    marginBottom: 10,
+    width: '100%',
+  },
+  eventHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  patientName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  deleteButton: {
+    fontSize: 24,
+    color: '#ff6b6b',
+    padding: 5,
+  },
+  eventType: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 5,
+  },
+  eventTime: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 5,
+  },
+  eventLocation: {
+    fontSize: 14,
+    color: '#666',
+  },
+}); 
