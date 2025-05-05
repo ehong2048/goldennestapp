@@ -1,6 +1,4 @@
-// Log in page!
-
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,15 +13,72 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@react-navigation/elements';
+import { supabase } from '../../../config/supabaseClient';
+import { useNavigation } from '@react-navigation/native';
+
 
 type UserType = 'caretaker' | 'senior' | null;
 
-export function Login({ navigation }) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [userType, setUserType] = useState<UserType>(null);
+export function Login() {
+  const [phone, setPhone] = useState('');
+  const [otp, setOtp] = useState('');
+  const [step, setStep] = useState(1); // 1: enter phone, 2: enter OTP
+  const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [userType, setUserType] = useState<'caretaker' | 'senior' | null>(null);
+  const navigation = useNavigation();
 
+  // Send OTP to phone number
+  const sendOtp = async () => {
+    setIsLoading(true);
+    const { error } = await supabase.auth.signInWithOtp({ phone });
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('OTP sent!');
+      setStep(2);
+    }
+    setIsLoading(false);
+  };
+
+  // Verify OTP
+  const verifyOtp = async () => {
+    setIsLoading(true);
+    const { error } = await supabase.auth.verifyOtp({
+      phone,
+      token: otp,
+      type: 'sms',
+    });
+    if (error) {
+      setMessage(error.message);
+      setIsLoading(false);
+      return;
+    } else {
+      setMessage('Logged in!');
+      // Get the logged-in user's ID
+      const { data: { user } } = await supabase.auth.getUser();
+
+      if (user) {
+        // Query your profiles/users table to get the user_type
+        const { data: profile, error: profileError } = await supabase
+          .from('users')
+          .select('user_type')
+          .eq('authentication_id', user.id)
+          .single();
+
+        if (profileError && profileError.code === 'PGRST116') {
+          navigation.navigate('Signup');
+        } else if (profile) {
+          const target = profile.user_type === 'caretaker' ? 'CaretakerLanding' : 'SeniorLanding';
+          navigation.navigate(target);
+        } else {
+        setMessage('User not found');
+        }
+      }
+    setIsLoading(false);
+    };
+  }
+  // TODO: Move this selection to the signup page
   // For initial user type selection
   if (!userType) {
     return (
@@ -74,53 +129,51 @@ export function Login({ navigation }) {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Username</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your username"
-                placeholderTextColor="#999"
-                autoCapitalize="none"
-                value={username}
-                onChangeText={setUsername}
-              />
-            </View>
+            {step === 1 ? (
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Phone Number</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="+1234567890"
+                  placeholderTextColor="#999"
+                  keyboardType="phone-pad"
+                  autoCapitalize="none"
+                  value={phone}
+                  onChangeText={setPhone}
+                />
+              </View>
+            ) : (
+              <View style={styles.inputContainer}>
+                <Text style={styles.inputLabel}>Enter OTP</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="123456"
+                  placeholderTextColor="#999"
+                  keyboardType="number-pad"
+                  value={otp}
+                  onChangeText={setOtp}
+                />
+              </View>
+            )}
 
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your password"
-                placeholderTextColor="#999"
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-              />
-            </View>
-
-            {/* Login button using navigation Button component */}
             <View style={styles.loginButtonContainer}>
-              {userType === 'caretaker' ? (
-                <Button
-                  screen="CaretakerLanding"
-                  disabled={isLoading || !username.trim() || !password.trim()}
-                >
-                  {isLoading ? 'Signing in...' : 'Sign In'}
-                </Button>
-              ) : (
-                <Button
-                  screen="SeniorLanding"
-                  disabled={isLoading || !username.trim() || !password.trim()}
-                >
-                  {isLoading ? 'Signing in...' : 'Sign In'}
-                </Button>
-              )}
+              <Button
+                onPress={step === 1 ? sendOtp : verifyOtp}
+                disabled={isLoading || (step === 1 ? !phone.trim() : !otp.trim())}
+              >
+                {isLoading
+                  ? step === 1
+                    ? 'Sending...'
+                    : 'Verifying...'
+                  : step === 1
+                  ? 'Send OTP'
+                  : 'Verify OTP'}
+              </Button>
             </View>
 
-            <View style={styles.signupContainer}>
-              <Text style={styles.signupText}>Don't have an account? </Text>
-              <Button screen="Signup">Sign Up</Button>
-            </View>
+            {message ? (
+              <Text style={{ color: 'red', marginTop: 10 }}>{message}</Text>
+            ) : null}
           </View>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
