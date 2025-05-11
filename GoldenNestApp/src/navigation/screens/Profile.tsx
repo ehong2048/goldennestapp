@@ -1,10 +1,13 @@
 import { Text } from '@react-navigation/elements';
-import { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
+import { RouteProp } from '@react-navigation/native';
+import { RootStackParamList } from '../../App';
 
-type Props = StaticScreenProps<{
-  user: string;
-}>;
+type ProfileScreenRouteProp = RouteProp<RootStackParamList, 'Profile'>; // Define the type for the route
+
+type Props = {
+  route: ProfileScreenRouteProp; // Use RouteProp for the route
+};
 
 export function Profile({ route }: Props) {
   return (
