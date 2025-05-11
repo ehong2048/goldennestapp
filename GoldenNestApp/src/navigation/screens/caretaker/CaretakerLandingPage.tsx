@@ -8,6 +8,11 @@ import { TouchableOpacity } from 'react-native';
 import Checkbox from 'expo-checkbox';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../../../../config/supabaseClient';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../../../App';
+import { fetchSessionUserId, fetchCaretakerId_byUserId, fetchCaretakerName } from '../../../utils/supabaseUtils';
+
+type CaretakerLandingNavigationProp = StackNavigationProp<RootStackParamList, 'CaretakerLanding'>;
 
 type AgendaItem = {
     patient_name: string;
@@ -19,32 +24,9 @@ type AgendaItem = {
 };
 
 // Hardcoded for now, will change later
-const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
+// const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
 const patient_name = "David Miller"
 
-// This function takes the given caretaker_id, and fetches the caretaker's first name
-export async function fetchResidentName(
-    caretaker_id: string,
-    setFirstName: (name: string) => void
-) {
-    const { data, error } = await supabase
-        .from('caretakers')
-        .select('name')
-        .eq('caretaker_id', caretaker_id)
-        .single();
-
-    if (error) {
-        console.error("Error fetching resident's name:", error);
-    } else if (data?.name) {
-        const parts = data.name.split(" ");
-        if (parts.length >= 2) {
-            const first = `${parts[0]} ${parts[1]}`; // e.g., "Dr. Sarah"
-            setFirstName(first);
-        } else {
-            setFirstName(parts[0]); // fallback in case only one part exists
-        }
-    }
-}
 
 // This function takes today's date and caretaker_id,
 // and fetches all medications, activities, and events associated with that caretaker
@@ -140,12 +122,21 @@ export async function fetchTodayAgendaByCaretaker(
 
 
 export function CaretakerLanding() {
-    const navigation = useNavigation();
-    const [agenda, setAgenda] = useState<AgendaItem[]>([]);
+    const [userId, setUserId] = useState<string | null>(null);
+    const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
 
-    // ------ fetch backend data START --------- //
-    // Replace with actual caretaker ID logic (e.g., from auth context or props)
-    const caretakerId = caretaker_id;
+    useEffect(() => {
+        fetchSessionUserId(setUserId);
+    }, []);
+
+    useEffect(() => {
+    if (userId) {
+        fetchCaretakerId_byUserId(userId, setCaretakerId);
+    }
+    }, [userId]);
+    
+    const navigation = useNavigation<CaretakerLandingNavigationProp>();
+    const [agenda, setAgenda] = useState<AgendaItem[]>([]);
 
     useFocusEffect(
         useCallback(() => {
@@ -153,16 +144,18 @@ export function CaretakerLanding() {
             const today = new Date('2025-04-28T09:00:00');
             const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
 
-            fetchTodayAgendaByCaretaker(todayDateString, caretakerId, (events) => {
-                const enriched = events.map(event => ({
-                    ...event,
-                    patient_name: event.patient_name ? event.patient_name + "\n" : "",
-                    name: event.name || 'Untitled',
-                    checkbox: false,
-                    location: event.location || 'N/A'
-                }));
-                setAgenda(enriched);
-            });
+            if (caretakerId) {
+                fetchTodayAgendaByCaretaker(todayDateString, caretakerId, (events) => {
+                    const enriched = events.map(event => ({
+                        ...event,
+                        patient_name: event.patient_name ? event.patient_name + "\n" : "",
+                        name: event.name || 'Untitled',
+                        checkbox: false,
+                        location: event.location || 'N/A'
+                    }));
+                    setAgenda(enriched);
+                });
+        }
 
             // No cleanup needed
             return () => { };
@@ -174,7 +167,9 @@ export function CaretakerLanding() {
     const [firstName, setFirstName] = useState<string>("");
 
     useEffect(() => {
-        fetchResidentName(caretaker_id, setFirstName);
+        if (caretakerId){
+            fetchCaretakerName(caretakerId, setFirstName);
+        }
     }, []);
 
     // ------ fetch backend data END --------- //
