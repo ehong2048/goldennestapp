@@ -155,52 +155,6 @@ export function SeniorLanding() {
   const [caretakerActivities, setCaretakerActivities] = useState<any[]>([]);
   const [selectedFutureActivities, setSelectedFutureActivities] = useState<{ [key: string]: boolean }>({});
 
-  //To handle checkbox selections of activities (activity: true=>selected; false=>unselected)
-  const toggleActivitySelection = (id) => {
-    setSelectedFutureActivities((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  //Check selected activities, Update database (will thoroughly test later)
-  const handleAddSelectedActivities = async () => {
-    const selectedIds = Object.keys(selectedFutureActivities).filter((id) => selectedFutureActivities[id]);
-    if (!residentId || selectedIds.length === 0) {
-      if (Platform.OS === 'web'){
-        alert("No activities selected");
-        return;} else {
-          Alert.alert("No activities selected")
-        }
-      }
-    // Insert or update the records to database:
-    // If (resident_id, activity_id) already exists, do nothing; if not, insert it.
-    const { error } = await supabase
-      .from('resident_activity_signups')
-      .upsert(
-          selectedIds.map((id) => ({
-            resident_id: residentId,
-            activity_id: id,
-        })),
-        { onConflict: ['resident_id', 'activity_id'] } //Avoid inserting duplicates
-      );
-
-    //To check for conflicts in day/time (Will add later)
-
-    // Alert messages for error or confirmation
-    if (error) {
-        if (Platform.OS === 'web'){
-          alert("Insert failed")
-          //alert(error.message);
-        } else {
-          Alert.alert("Insert failed")
-        }
-      } else {
-        if (Platform.OS === 'web'){
-          alert("Great choices! The selected activities have been added to your calendar.");
-        } else {
-          Alert.alert("Great choices! The selected activities have been added to your calendar.");
-        }
-      }
-    };
-
   useEffect(() => {
     const fetchData = async () => {
       if (residentId) { // Check if residentId is a valid string
@@ -221,7 +175,6 @@ export function SeniorLanding() {
 
   // Local state to hold today's full agenda
   const [todayAgenda, setTodayAgenda] = useState<any[]>([]);
-
   useEffect(() => {
     fetchTodayAgenda(todayDateString, residentCalendarId, ActivityIds, setTodayAgenda);
   }, [todayDateString, residentCalendarId, ActivityIds]);
@@ -231,6 +184,58 @@ export function SeniorLanding() {
       fetchCaretakerActivities(caretakerId, setCaretakerActivities);
     }
   }, [caretakerId]);
+
+  // Select assigned activities and sign up (check the conficts before signing up)
+  const [selectedActivity, setSelectedActivity] = useState<any | null>(null);
+  const handleSignup = async () => {
+    if (!selectedActivity) return;
+
+    const selectedDateTime = new Date(selectedActivity.time);
+    const selectedHour = selectedDateTime.getHours();
+    const selectedMinute = selectedDateTime.getMinutes();
+    const selectedTimeOnly = new Date(1970, 0, 1, selectedHour, selectedMinute).getTime();
+    const selectedDuration = 30 * 60 * 1000; // 30 minutes (overlap time, can be changed)
+
+    const conflict = todayAgenda.some(event => {
+      if (!event.time) return false;
+
+    // Parse event.time like "07:00 PM"
+    const [timePart, period] = event.time.split(" ");
+    let [hour, minute] = timePart.split(":").map(Number);
+    if (period === "PM" && hour !== 12) hour += 12;
+    if (period === "AM" && hour === 12) hour = 0;
+
+    const eventTimeOnly = new Date(1970, 0, 1, hour, minute).getTime();
+    return Math.abs(eventTimeOnly - selectedTimeOnly) < selectedDuration;
+  });
+  //Check conflicts (overlap within 30 minuts)
+  if (conflict) {
+    const message = "This activity overlaps with another event in your schedule.";
+    Platform.OS === 'web'
+      ? alert(message)
+      : Alert.alert("Schedule Conflict", message);
+    return;
+  }
+
+  const { error } = await supabase
+    .from('resident_activity_signups')
+    .upsert(
+      [{ resident_id: resident_id, activity_id: selectedActivity.id }],
+      { onConflict: ['resident_id', 'activity_id'] }
+    );
+
+  if (error) {
+    Platform.OS === 'web'
+      ? alert("Error. Could not sign up for activity.")
+      : Alert.alert("Error", "Could not sign up for activity.");
+  } else {
+    Platform.OS === 'web'
+      ? alert("Success! Activity added to your calendar!")
+      : Alert.alert("Success", "Activity added to your calendar!");
+    setSelectedActivity(null);
+  }
+};
+
 
   return (
     <SafeAreaView style={styles.wrapper}>
@@ -271,7 +276,7 @@ export function SeniorLanding() {
         </View>
 
         <View style={styles.buttonRow}>
-          
+
           <View style={styles.centeredCalendarWrapper}>
             <TouchableOpacity
               style={styles.calendarUnderTableButton}
@@ -286,55 +291,40 @@ export function SeniorLanding() {
           </View>
         </View>
 
-        <View style={styles.separator} />
-        <Text style={styles.sectionTitle2}>You Might Be Interested In </Text>
-        {caretakerActivities.length > 0 && (
-          <>
-          <View style={styles.table}>
-          <View style={styles.tableHeader}>
-            <Text style={[styles.headerCell, { flex: 2 }]}>Event</Text>
-            <Text style={[styles.headerCell, { flex: 4 }]}>Description</Text>
-            <Text style={[styles.headerCell, { flex: 2 }]}>Day/Time</Text>
-            <Text style={[styles.headerCell, { flex: 2 }]}>Location</Text>
-            <Text style={[styles.headerCell, { flex: 0.3}]}>Select</Text>
-          </View>
 
-          {caretakerActivities.map((caretakeractivity, index) => (
-            <View key={index} style={styles.tableRow}>
-              <Text style={[styles.cell,{ flex: 2 }]}>{caretakeractivity.activity_name}</Text>
-              <Text style={[styles.cell,{ flex: 4 }]}>{caretakeractivity.description || '-'}</Text>
-              <Text style={[styles.cell,{ flex: 2 }]}>
-              {new Date(caretakeractivity.time).toLocaleString([], {
-                month: 'numeric',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false
-              })}
-              </Text>
-              <Text style={[styles.cell,{ flex: 2 }]}>{caretakeractivity.location || 'Common Area'}</Text>
-              <View style={[styles.cell,{ flex: 0.3 }]}>
-              <Checkbox
-                value={!!selectedFutureActivities[caretakeractivity.id]}
-                onValueChange={() => toggleActivitySelection(caretakeractivity.id)}
-              />
-              </View>
-              </View>
-            ))}
-
-            </View>
+        <Text style={styles.sectionTitle2}>You Might Be Interested In</Text>
+        <View style={styles.buttonGrid}>
+          {caretakerActivities.map((activity) => (
             <TouchableOpacity
-              style={[styles.calendarUnderTableButton, { marginTop: 20 }]}
-              onPress={handleAddSelectedActivities}
-              >
-              <Text style={styles.calendarButtonText}>Add Selected Activities to Calendar</Text>
+                key={activity.id}
+                style={styles.activityButton}
+                onPress={() => setSelectedActivity(activity)}>
+                <Text style={styles.activityButtonText}>{activity.activity_name}</Text>
             </TouchableOpacity>
-
-            </>
-
-          )}
-
+            ))}
+          </View>
       </ScrollView>
+
+      {selectedActivity && (
+        <View style={styles.modalOverlay}>
+        <View style={styles.modalContent}>
+        <Text style={styles.modalTitle}>{selectedActivity.activity_name}</Text>
+        <Text style={styles.modalText}>📝 {selectedActivity.description || "No description"}</Text>
+        <Text style={styles.modalText}>🕒 {new Date(selectedActivity.time).toLocaleString()}</Text>
+        <Text style={styles.modalText}>🏠 {selectedActivity.location || "Common Area"}</Text>
+
+        <View style={styles.modalButtonRow}>
+        <TouchableOpacity style={styles.modalButton} onPress={handleSignup}>
+          <Text style={styles.modalButtonText}>Sign Up</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.modalCancelButton} onPress={() => setSelectedActivity(null)}>
+          <Text style={styles.modalButtonText}>Cancel</Text>
+        </TouchableOpacity>
+      </View>
+      </View>
+      </View>
+      )}
+
 
     </SafeAreaView>
   );
