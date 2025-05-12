@@ -164,6 +164,7 @@ export async function fetchTodayAgenda(
     const formattedEvents = allEvents.map((event) => ({
       ...event,
       time: event.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      rawTime: event.time,
     }));
 
     setTodayAgenda(formattedEvents);
@@ -184,6 +185,37 @@ async function fetchCaretakerActivities(setCaretakerActivities: (a: any[]) => vo
   }
 }
 
+// Make emergency call
+const handleEmergencyPress = async () => {
+  const testNumber = "1234567890";
+  const url = `tel:${testNumber}`;
+
+  if (Platform.OS === 'web') {
+    // Web confirmation dialog
+    alert("Emergency Call");
+    const confirmed = window.confirm(`Are you sure you want to call ${testNumber}?`);
+    if (confirmed) {
+      alert(`Simulated emergency call to ${testNumber}`);
+      window.open(url);
+    }
+    return;
+  }
+  Alert.alert(
+    "Emergency Call",
+    `Are you sure you want to call ${testNumber}?`,
+    [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Call",
+        style: "destructive",
+        onPress: async () => {
+          const supported = await Linking.canOpenURL(url);
+          if (supported) {
+            Linking.openURL(url);
+          } else {
+            Alert.alert("Error", "Phone call not supported on this device.");}},},],
+          { cancelable: true });
+  };
 
 // ----------------------------------------------------------------------------------------
 
@@ -238,45 +270,39 @@ export function SeniorLanding() {
     const selectedDuration = 30 * 60 * 1000; // 30 minutes (overlap time, can be changed)
 
     const conflict = todayAgenda.some(event => {
-      if (!event.time) return false;
+      if (!event.rawTime) return false;
+      const eventTime = new Date(event.rawTime);
+      const eventTimeOnly = new Date(1970, 0, 1, eventTime.getHours(), eventTime.getMinutes()).getTime();
+      return Math.abs(eventTimeOnly - selectedTimeOnly) < selectedDuration;
+    });
 
-    // Parse event.time like "07:00 PM"
-    const [timePart, period] = event.time.split(" ");
-    let [hour, minute] = timePart.split(":").map(Number);
-    if (period === "PM" && hour !== 12) hour += 12;
-    if (period === "AM" && hour === 12) hour = 0;
+    //Check conflicts (overlap within 30 minuts)
+    if (conflict) {
+      const message = "This activity overlaps with another event in your schedule.";
+      Platform.OS === 'web'
+        ? alert(message)
+        : Alert.alert("Schedule Conflict", message);
+        return;
+      }
 
-    const eventTimeOnly = new Date(1970, 0, 1, hour, minute).getTime();
-    return Math.abs(eventTimeOnly - selectedTimeOnly) < selectedDuration;
-  });
-  //Check conflicts (overlap within 30 minuts)
-  if (conflict) {
-    const message = "This activity overlaps with another event in your schedule.";
-    Platform.OS === 'web'
-      ? alert(message)
-      : Alert.alert("Schedule Conflict", message);
-    return;
-  }
+    const { error } = await supabase
+      .from('resident_activity_signups')
+      .upsert(
+        [{ resident_id: resident_id, activity_id: selectedActivity.id }],
+        { onConflict: ['resident_id', 'activity_id'] }
+      );
 
-  const { error } = await supabase
-    .from('resident_activity_signups')
-    .upsert(
-      [{ resident_id: resident_id, activity_id: selectedActivity.id }],
-      { onConflict: ['resident_id', 'activity_id'] }
-    );
-
-  if (error) {
-    Platform.OS === 'web'
-      ? alert("Error. Could not sign up for activity.")
-      : Alert.alert("Error", "Could not sign up for activity.");
-  } else {
-    Platform.OS === 'web'
-      ? alert("Success! Activity added to your calendar!")
-      : Alert.alert("Success", "Activity added to your calendar!");
-    setSelectedActivity(null);
-  }
-};
-
+    if (error) {
+      Platform.OS === 'web'
+        ? alert("Error. Could not sign up for activity.")
+        : Alert.alert("Error", "Could not sign up for activity.");
+    } else {
+      Platform.OS === 'web'
+        ? alert("Success! Activity added to your calendar!")
+        : Alert.alert("Success", "Activity added to your calendar!");
+        setSelectedActivity(null);
+      }
+    };
 
   return (
     <SafeAreaView style={styles.wrapper}>
@@ -317,7 +343,6 @@ export function SeniorLanding() {
         </View>
 
         <View style={styles.buttonRow}>
-
           <View style={styles.centeredCalendarWrapper}>
             <TouchableOpacity
               style={styles.calendarUnderTableButton}
@@ -366,6 +391,13 @@ export function SeniorLanding() {
       </View>
       )}
 
+      {/* Floating Emergency Button at bottom left */}
+      <View style={styles.emergencyFloatingButton}>
+      <TouchableOpacity style={styles.emergencyButton} onPress={handleEmergencyPress}>
+        <Ionicons name="alert-circle" size={16} color="white" />
+      </TouchableOpacity>
+      <Text style={styles.emergencyLabel}>Emergency</Text>
+      </View>
 
     </SafeAreaView>
   );
