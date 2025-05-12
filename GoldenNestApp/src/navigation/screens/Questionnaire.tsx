@@ -162,8 +162,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@react-navigation/elements';
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../../App';
 
-export function Questionnaire({ navigation }) {
+type QuestionnaireNavigationProp = StackNavigationProp<RootStackParamList, 'Questionnaire'>;
+
+export function Questionnaire() {
+  const navigation = useNavigation<QuestionnaireNavigationProp>();
+
   // Animation value for welcome text
   const welcomeAnim = new Animated.Value(-300);
   

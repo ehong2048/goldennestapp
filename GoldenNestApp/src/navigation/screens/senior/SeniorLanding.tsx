@@ -6,81 +6,17 @@ import { supabase } from '../../../../config/supabaseClient';
 import Checkbox from 'expo-checkbox';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './SeniorLanding.styles';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../../../App';
+import { fetchSessionUserId, fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../../utils/supabaseUtils';
+
+type SeniorLandingNavigationProp = StackNavigationProp<RootStackParamList, 'SeniorLanding'>;
 
 // TEMPORARY: id for David Miller, hard-copied for now until login is linked to backend as well
 // refer to Supabase residents table to find his details
-const resident_id = "b4bce180-e290-432d-9c5b-27f00cd0e75a"
-// Hardcoded for now, will change later
-const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
+// const resident_id = "b4bce180-e290-432d-9c5b-27f00cd0e75a"
+// const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
 
-// TEMPORARY: hard-copied suggestions until AI feature is built
-const suggestedActivities = ["📚 Library", "🌸 Garden Walk", "🧩 Puzzle Room"];
-
-// This function takes the given resident_id, and fetches the corresponding resident_calendar_id and activity_ids
-// Note: each resident has 1 associated calendar_id and multiple activity_ids (depending on the events they signed up for)
-async function fetchResidentInfo(
-  resident_id: string,
-  setCalendarId: (id: string) => void,
-  setCaretakerId: (id: string) => void,
-  setActivityIds: (ids: string[]) => void,
-) {
-  // Fetch the resident's calendar ID (only one per resident)
-  const residentCalendarRes = await supabase
-    .from('resident_calendars')
-    .select('id')
-    .eq('resident_id', resident_id)
-    .single(); // We expect only one result
-
-  // Fetch the resident's caretaker ID (only one per resident)
-  const residentCaretakerRes = await supabase
-    .from('resident_caretaker_assignments')
-    .select('caretaker_id')
-    .eq('resident_id', resident_id)
-    .single(); // One resident has one caretaker
-  //const caretaker_id = residentCaretakerRes.data?.caretaker_id;
-
-  // Fetch the resident's activity IDs (multiple per resident)
-  const activityIdsRes = await supabase
-    .from('resident_activity_signups')
-    .select('activity_id')
-    .eq('resident_id', resident_id);
-
-  // If a calendar ID exists, set it
-  if (residentCalendarRes.data) {
-    setCalendarId(residentCalendarRes.data.id); // Set single calendar ID
-  } else {
-    console.error("No calendar found for resident:", resident_id);
-  }
-
-  // Set caretaker id
-  if (residentCaretakerRes.data) {
-    setCaretakerId(residentCaretakerRes.data.caretaker_id); // Set single caretaker ID
-  } else {
-    console.error("No caretaker found for resident:", resident_id);
-  }
-
-  const activityIds = activityIdsRes.data ? activityIdsRes.data.map((activity) => activity.activity_id) : [];
-  setActivityIds(activityIds); // Set multiple or empty activity IDs for all the activities they are signed up for
-}
-
-// This function takes the given resident_id, and fetches the resident's first name
-export async function fetchResidentName(
-  resident_id: string,
-  setFirstName: (name: string) => void
-) {
-  const { data, error } = await supabase
-    .from('residents')
-    .select('full_name')
-    .eq('resident_id', resident_id)
-    .single();
-
-  if (error) {
-    console.error("Error fetching resident's name:", error);
-  } else if (data?.full_name) {
-    const [first] = data.full_name.trim().split(" ");
-    setFirstName(first);
-  }
-}
 
 // This function takes today's date, the resident's calendar id, resident's activity ids;
 //  and fetches the resident's daily agenda with events sorted by time
@@ -170,8 +106,11 @@ export async function fetchTodayAgenda(
   }
 }
 
-//Fectch Caretake assigned activities
-async function fetchCaretakerActivities(setCaretakerActivities: (a: any[]) => void) {
+//Fetch Caretake assigned activities
+async function fetchCaretakerActivities(
+  caretaker_id: string,
+  setCaretakerActivities: (a: any[]) => void
+) {
   const res = await supabase
     .from('activities')
     .select('*')
@@ -188,33 +127,51 @@ async function fetchCaretakerActivities(setCaretakerActivities: (a: any[]) => vo
 // ----------------------------------------------------------------------------------------
 
 export function SeniorLanding() {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [residentId, setResidentId] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchSessionUserId(setUserId);
+  }, []);
+
+  useEffect(() => {
+    if (userId) {
+      fetchResidentId(userId, setResidentId);
+    }
+  }, [userId]);
+
+
   // gets today's date, which we need for determining the agenda for today
   // const today = new Date();
-  const navigation = useNavigation();
+  const navigation = useNavigation<SeniorLandingNavigationProp>();
 
   // TEMPORARY: Hardcoded today's date for now
   const today = new Date('2025-04-28T09:00:00');
   const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
 
   const [residentCalendarId, setCalendarId] = useState<string | undefined>(undefined);
-  const [residentCaretakerId, setCaretakerId] = useState<string | undefined>(undefined);
+  const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
   const [ActivityIds, setActivityIds] = useState<string[]>([]);
   const [caretakerActivities, setCaretakerActivities] = useState<any[]>([]);
   const [selectedFutureActivities, setSelectedFutureActivities] = useState<{ [key: string]: boolean }>({});
 
   useEffect(() => {
     const fetchData = async () => {
-      await fetchResidentInfo(resident_id, setCalendarId, setCaretakerId, setActivityIds);
+      if (residentId) { // Check if residentId is a valid string
+        await fetchResidentInfo(residentId, setCalendarId, setCaretakerId, setActivityIds);
+      }
     };
-
+  
     fetchData();
-  }, [resident_id]);
+  }, [residentId]);
 
   const [firstName, setFirstName] = useState<string>("");
 
   useEffect(() => {
-    fetchResidentName(resident_id, setFirstName);
-  }, []);
+    if (residentId) { // Check if residentId is valid
+      fetchResidentName(residentId, setFirstName);
+    }
+  }, [residentId]);
 
   // Local state to hold today's full agenda
   const [todayAgenda, setTodayAgenda] = useState<any[]>([]);
@@ -223,8 +180,10 @@ export function SeniorLanding() {
   }, [todayDateString, residentCalendarId, ActivityIds]);
 
   useEffect(() => {
-    fetchCaretakerActivities(setCaretakerActivities);
-  }, []);
+    if (caretakerId) { // Check if caretakerId is valid
+      fetchCaretakerActivities(caretakerId, setCaretakerActivities);
+    }
+  }, [caretakerId]);
 
   // Select assigned activities and sign up (check the conficts before signing up)
   const [selectedActivity, setSelectedActivity] = useState<any | null>(null);
@@ -322,7 +281,7 @@ export function SeniorLanding() {
             <TouchableOpacity
               style={styles.calendarUnderTableButton}
               onPress={() => navigation.navigate('SeniorCalendar', {
-                residentCalendarId,
+                residentCalendarId: residentCalendarId ?? '',
                 residentActivityIds: ActivityIds,
                 todayDateString,
               })}
