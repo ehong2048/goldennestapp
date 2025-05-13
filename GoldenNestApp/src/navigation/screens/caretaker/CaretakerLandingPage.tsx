@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback } from 'react';
-import { StyleSheet, View, Text, TextInput, Button, ScrollView, Image, Dimensions } from 'react-native';
+import { StyleSheet, View, Text, TextInput, Button, ScrollView, Image, Dimensions, Alert } from 'react-native';
 import { TouchableOpacity } from 'react-native';
 import Checkbox from 'expo-checkbox';
 import { useNavigation } from '@react-navigation/native';
@@ -21,6 +21,8 @@ type AgendaItem = {
     location: string;
     checkbox: boolean;
     event_type: string;
+    id?: string;
+    done?: boolean;
 };
 
 // Hardcoded for now, will change later
@@ -42,7 +44,7 @@ export async function fetchTodayAgendaByCaretaker(
     const todayStart = `${todayDateString}T00:00:00`;
     const todayEnd = `${todayDateString}T23:59:59`;
 
-    const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.all([
+    const [medicationsRes, therapiesRes, visitsRes, activitiesRes, calendarsRes] = await Promise.all([
         supabase
             .from('medicines')
             .select('*')
@@ -70,11 +72,18 @@ export async function fetchTodayAgendaByCaretaker(
             .gte('time', todayStart)
             .lte('time', todayEnd)
             .eq('caretaker_id', caretakerId),
+
+        supabase
+            .from('resident_calendars')
+            .select('*, residents(full_name)')
+            .eq('date', todayDateString),
     ]);
 
+    console.log('resident_calendars data:', calendarsRes.data);
+
     // Combine and sort the agenda by time
-    if (medicationsRes.error || therapiesRes.error || visitsRes.error || activitiesRes.error) {
-        console.error("Error fetching today's data:", medicationsRes.error, therapiesRes.error, visitsRes.error, activitiesRes.error);
+    if (medicationsRes.error || therapiesRes.error || visitsRes.error || activitiesRes.error || calendarsRes.error) {
+        console.error("Error fetching today's data:", medicationsRes.error, therapiesRes.error, visitsRes.error, activitiesRes.error, calendarsRes.error);
     } else {
         const allEvents = [
             ...(medicationsRes.data ?? []).map((med) => ({
@@ -105,15 +114,33 @@ export async function fetchTodayAgendaByCaretaker(
                 patient_name: null,
                 event_type: "activity",
             })),
+            ...(calendarsRes.data ?? []).map((event) => ({
+                id: event.id,
+                done: event.done,
+                name: event.activity,
+                time: event.time,
+                location: event.location,
+                patient_name: event.residents?.full_name || "",
+                event_type: event.type,
+            })),
         ];
 
         // Sort by time
-        allEvents.sort((a, b) => a.time.getTime() - b.time.getTime());
+        allEvents.sort((a, b) => {
+            // If time is a string (from resident_calendars), compare as strings
+            if (typeof a.time === 'string' && typeof b.time === 'string') {
+                return a.time.localeCompare(b.time);
+            }
+            // Otherwise, compare as dates
+            return new Date(a.time).getTime() - new Date(b.time).getTime();
+        });
 
-        // Format time
+        // Format time for display
         const formattedEvents = allEvents.map((event) => ({
             ...event,
-            time: event.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            time: typeof event.time === 'string'
+                ? (event.time ? event.time.slice(0, 5) : '') // e.g., '01:42'
+                : new Date(event.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         }));
 
         setTodayAgenda(formattedEvents);
@@ -140,9 +167,11 @@ export function CaretakerLanding() {
 
     useFocusEffect(
         useCallback(() => {
-            // TEMPORARY: Hardcoded today's date for now
-            const today = new Date('2025-04-28T09:00:00');
-            const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
+            // Use local date instead of UTC
+            const today = new Date();
+            const todayDateString = today.getFullYear() + '-' +
+                String(today.getMonth() + 1).padStart(2, '0') + '-' +
+                String(today.getDate()).padStart(2, '0');
 
             if (caretakerId) {
                 fetchTodayAgendaByCaretaker(todayDateString, caretakerId, (events) => {
@@ -150,7 +179,6 @@ export function CaretakerLanding() {
                         ...event,
                         patient_name: event.patient_name ? event.patient_name + "\n" : "",
                         name: event.name || 'Untitled',
-                        checkbox: false,
                         location: event.location || 'N/A'
                     }));
                     setAgenda(enriched);
@@ -175,10 +203,24 @@ export function CaretakerLanding() {
     // ------ fetch backend data END --------- //
 
     // Handle checkbox toggle
-    const toggleCheckbox = (index: number, value: boolean) => {
+    const toggleCheckbox = async (index: number, value: boolean) => {
         const updatedAgenda = [...agenda];
-        updatedAgenda[index].checkbox = value; // Set the checkbox state to the new value
-        setAgenda(updatedAgenda); // Update the state
+        const event = updatedAgenda[index];
+
+        // Update in Supabase if the event has an id (for resident_calendars)
+        if (event.id) {
+            const { error } = await supabase
+                .from('resident_calendars')
+                .update({ done: value })
+                .eq('id', event.id);
+            if (error) {
+                Alert.alert('Error updating event', error.message);
+                return;
+            }
+        }
+
+        event.done = value;
+        setAgenda(updatedAgenda);
     };
 
     return (
@@ -224,8 +266,13 @@ export function CaretakerLanding() {
                 </View>
                 {agenda.map((event, index) => (
                     <View key={index} style={styles.tableRow}>
-                        <Text style={styles.cell}>
-                            {event.event_type !== "activity" ? ( // Only include patient name if non-activity type event
+                        <Text
+                            style={[
+                                styles.cell,
+                                event.done && { textDecorationLine: 'line-through', color: '#aaa' }
+                            ]}
+                        >
+                            {event.event_type !== "activity" ? (
                                 <>
                                     <Text style={{ fontWeight: "bold" }}>{event.patient_name}</Text> {event.name}
                                 </>
@@ -233,13 +280,27 @@ export function CaretakerLanding() {
                                 event.name
                             )}
                         </Text>
-                        <Text style={styles.cell}>{event.time}</Text>
-                        <Text style={styles.locationCell}>{event.location}</Text>
+                        <Text
+                            style={[
+                                styles.cell,
+                                event.done && { textDecorationLine: 'line-through', color: '#aaa' }
+                            ]}
+                        >
+                            {event.time}
+                        </Text>
+                        <Text
+                            style={[
+                                styles.locationCell,
+                                event.done && { textDecorationLine: 'line-through', color: '#aaa' }
+                            ]}
+                        >
+                            {event.location}
+                        </Text>
                         <View style={styles.cellcheckbox}>
                             <Checkbox
-                                value={event.checkbox}
+                                value={!!event.done}
                                 onValueChange={(newValue) => toggleCheckbox(index, newValue)}
-                                color={event.checkbox ? '#0d98ba' : undefined}
+                                color={event.done ? '#0d98ba' : undefined}
                             />
                         </View>
                     </View>
