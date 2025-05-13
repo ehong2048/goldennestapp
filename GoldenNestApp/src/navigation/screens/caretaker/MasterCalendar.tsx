@@ -1,29 +1,53 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Calendar } from 'react-native-calendars';
-import { useCalendar } from '../../../context/CalendarContext';
+import { supabase } from '../../../config/supabase';
 
 export default function MasterCalendar() {
-  const { events, removeEvent } = useCalendar();
+  const [events, setEvents] = useState<any[]>([]);
   const [selectedDate, setSelectedDate] = useState('');
+
+  // Fetch events from Supabase on mount
+  useEffect(() => {
+    const fetchEvents = async () => {
+      const { data, error } = await supabase
+        .from('resident_calendars')
+        .select('*, residents(full_name)');
+      if (error) {
+        Alert.alert('Error fetching events', error.message);
+      } else if (data) {
+        setEvents(data);
+      }
+    };
+    fetchEvents();
+  }, []);
 
   // Mark dates with events
   const markedDates = events.reduce((acc, event) => {
-    acc[event.date] = { 
-      marked: true, 
+    acc[event.date] = {
+      marked: true,
       dotColor: event.type === 'medication' ? '#ff6b6b' : '#ebc034',
-      type: event.type
+      type: event.type,
     };
     return acc;
   }, {} as Record<string, any>);
 
   // Filter events for the selected date
   const eventsForSelectedDate = selectedDate
-    ? events.filter(event => event.date === selectedDate)
+    ? events.filter((event) => event.date === selectedDate)
     : [];
 
-  const handleDeleteEvent = (id: string) => {
-    removeEvent(id);
+  // Remove event from Supabase and update local state
+  const handleDeleteEvent = async (id: string) => {
+    const { error } = await supabase
+      .from('resident_calendars')
+      .delete()
+      .eq('id', id);
+    if (error) {
+      Alert.alert('Error deleting event', error.message);
+      return;
+    }
+    setEvents(events.filter((event) => event.id !== id));
   };
 
   return (
@@ -52,7 +76,7 @@ export default function MasterCalendar() {
       {eventsForSelectedDate.map((event) => (
         <View key={event.id} style={styles.eventCard}>
           <View style={styles.eventHeader}>
-            <Text style={styles.patientName}>{event.patientName}</Text>
+            <Text style={styles.patientName}>{event.residents?.full_name || event.resident_id}</Text>
             <TouchableOpacity onPress={() => handleDeleteEvent(event.id)}>
               <Text style={styles.deleteButton}>×</Text>
             </TouchableOpacity>

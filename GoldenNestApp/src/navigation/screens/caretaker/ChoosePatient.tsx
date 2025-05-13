@@ -1,18 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, Button, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
-import { useCalendar } from '../../../context/CalendarContext';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { supabase } from '../../../config/supabase';
 
 export default function ChoosePatient() {
-  const { addEvent } = useCalendar();
-  const [patients, setPatients] = useState([
-    { id: '1', name: 'David Miller' },
-    { id: '2', name: 'Sarah Lee' },
-    { id: '3', name: 'Maria Garcia' },
-  ]);
+  const [patients, setPatients] = useState<any[]>([]);
   const [newPatientName, setNewPatientName] = useState('');
-  const [selectedPatient, setSelectedPatient] = useState(patients[0]?.id || '');
-  const [type, setType] = useState<'event' | 'medication'>('event');
+  const [selectedPatient, setSelectedPatient] = useState('');
+  const [type, setType] = useState('event');
   const [activity, setActivity] = useState('');
   const [date, setDate] = useState(new Date());
   const [time, setTime] = useState(new Date());
@@ -20,38 +15,64 @@ export default function ChoosePatient() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
 
-  const handleAddPatient = () => {
+  useEffect(() => {
+    const fetchPatients = async () => {
+      const { data, error } = await supabase
+        .from('residents')
+        .select('full_name, resident_id');
+      if (error) {
+        Alert.alert('Error fetching patients', error.message);
+      } else if (data) {
+        setPatients(data);
+        if (data.length > 0) setSelectedPatient(data[0].resident_id);
+      }
+    };
+    fetchPatients();
+  }, []);
+
+  const handleAddPatient = async () => {
     if (!newPatientName.trim()) {
       Alert.alert('Please enter a name');
       return;
     }
-    const newId = (patients.length + 1).toString();
-    setPatients([...patients, { id: newId, name: newPatientName.trim() }]);
-    setNewPatientName('');
-    setSelectedPatient(newId);
+    const { data, error } = await supabase
+      .from('residents')
+      .insert([{ full_name: newPatientName.trim() }])
+      .select();
+    if (error) {
+      Alert.alert('Error adding patient', error.message);
+      return;
+    }
+    if (data && data.length > 0) {
+      setPatients([...patients, data[0]]);
+      setNewPatientName('');
+      setSelectedPatient(data[0].resident_id);
+    }
   };
 
-  const handleAssign = () => {
+  const handleAssign = async () => {
     if (!selectedPatient || !activity || !location) {
       Alert.alert('Please fill out all fields');
       return;
     }
-
-    const selectedPatientObj = patients.find(p => p.id === selectedPatient);
+    const selectedPatientObj = patients.find((p) => p.resident_id === selectedPatient);
     if (!selectedPatientObj) return;
-
     const formattedDate = date.toISOString().split('T')[0];
     const formattedTime = time.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
-
-    addEvent({
-      patientName: selectedPatientObj.name,
-      activity,
-      date: formattedDate,
-      time: formattedTime,
-      location,
-      type,
-    });
-
+    const { error } = await supabase.from('resident_calendars').insert([
+      {
+        resident_id: selectedPatientObj.resident_id,
+        type,
+        activity,
+        date: formattedDate,
+        time: formattedTime,
+        location,
+      },
+    ]);
+    if (error) {
+      Alert.alert('Error assigning event', error.message);
+      return;
+    }
     setActivity('');
     setLocation('');
     Alert.alert('Success', `${type === 'event' ? 'Event' : 'Medication'} assigned!`);
@@ -75,18 +96,18 @@ export default function ChoosePatient() {
       <View style={styles.patientList}>
         {patients.map((patient) => (
           <TouchableOpacity
-            key={patient.id}
-            onPress={() => setSelectedPatient(patient.id)}
+            key={patient.full_name}
+            onPress={() => setSelectedPatient(patient.resident_id)}
             style={[
               styles.patientButton,
-              selectedPatient === patient.id && styles.selectedPatient
+              selectedPatient === patient.resident_id && styles.selectedPatient
             ]}
           >
             <Text style={[
               styles.patientText,
-              selectedPatient === patient.id && styles.selectedPatientText
+              selectedPatient === patient.resident_id && styles.selectedPatientText
             ]}>
-              {patient.name}
+              {patient.full_name}
             </Text>
           </TouchableOpacity>
         ))}
@@ -116,7 +137,7 @@ export default function ChoosePatient() {
         style={styles.input}
       />
 
-      <Text style={styles.sectionTitle}>Date and Time</Text>
+      <Text style={styles.sectionTitle}>Date, Time, Location</Text>
       <TouchableOpacity
         style={styles.dateTimeButton}
         onPress={() => setShowDatePicker(true)}
