@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect} from 'react';
 import { StyleSheet, View, Text, TextInput, Button, ScrollView } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -36,6 +36,85 @@ export function AddEventDisplay() {
         return new Intl.DateTimeFormat('en-US', options).format(time);
     };
 
+
+    // implement fetch events:
+
+    // State to track loading state and errors
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    // Function to fetch events from Supabase database
+    const fetchEvents = async () => {
+        setIsLoading(true);
+        setError(null);
+
+        try {
+            const nowIso = new Date().toISOString();
+
+            // Query Supabase for activities
+            const { data, error } = await supabase
+                .from('activities')
+                .select('activity_name, time, location')
+                .eq('caretaker_id', '8d31e080-6afc-4512-8c26-b640fc0e7d3c')
+                .gte('time', nowIso) // Only fetch future events
+                .order('time', { ascending: true });
+
+            if (error) throw error;
+
+            if (data) {
+                // Format the events data for our UI
+                const formattedEvents = data.map(item => {
+                    const eventDate = new Date(item.time);
+                    return {
+                        title: item.activity_name,
+                        date: eventDate.toISOString().split('T')[0], // YYYY-MM-DD format
+                        time: formatTime(eventDate),
+                        loc: item.location || 'Common Area'
+                    };
+                });
+
+                // Update state with fetched events
+                setEvents(formattedEvents);
+            }
+        } catch (err) {
+            console.error("Error fetching events:", err);
+            setError("Failed to load events. Please try again later.");
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    
+    // Set up initial data fetch and real-time subscription
+    useEffect(() => {
+        // Fetch events when component mounts
+        fetchEvents();
+
+        // Set up real-time subscription for database changes
+        const subscription = supabase
+            .channel('activities-changes')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*', // Listen for all events (insert, update, delete)
+                    schema: 'public',
+                    table: 'activities',
+                    filter: `caretaker_id=eq.8d31e080-6afc-4512-8c26-b640fc0e7d3c`
+                },
+                (payload) => {
+                    console.log('Change received!', payload);
+                    fetchEvents(); // Refresh events when database changes
+                }
+            )
+            .subscribe();
+
+        // Clean up subscription when component unmounts
+        return () => {
+            subscription.unsubscribe();
+        };
+    }, []);
+
+
+
     // Handle event submission
     const handleAddEvent = async () => {
         if (title && date && time && location) {
@@ -71,6 +150,11 @@ export function AddEventDisplay() {
                 setTitle('');
                 setDate(new Date());
                 setTime(new Date());
+
+                 // Fetch updated events (instead of manually updating the events array)
+                await fetchEvents();
+                // Show success message (optional)
+                console.log("Event added successfully!");
             }
         }
     };
@@ -166,9 +250,29 @@ export function AddEventDisplay() {
                 monthFormat={'yyyy MM'}
                 markedDates={generateMarkedDates()} // Pass marked dates to display on the calendar
             />
+            
+            {/* Showing Loading and Error States */}
+
+            {isLoading && (
+                <View style={styles.loadingContainer}>
+                    <Text style={styles.loadingText}>Loading events...</Text>
+                </View>
+            )}
+
+            {error && (
+                <View style={styles.errorContainer}>
+                    <Text style={styles.errorText}>{error}</Text>
+                    <TouchableOpacity 
+                        style={styles.retryButton} 
+                        onPress={fetchEvents}
+                    >
+                        <Text style={styles.retryButtonText}>Retry</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
 
             {/* Event List */}
-            <View style={styles.eventList}>
+            {/* <View style={styles.eventList}>
                 <Text style={styles.sectionHeader}>Upcoming Events</Text>
                 {events.length > 0 ? (
                     events.map((event: { date: any; time: any; title: any; loc: any; }, index: any) => (
@@ -181,6 +285,37 @@ export function AddEventDisplay() {
                     ))
                 ) : (
                     <Text style={styles.eventText}>No events added yet!</Text>
+                )}
+            </View> */}
+
+            {/* Event List */}
+            <View style={styles.eventList}>
+                <Text style={styles.sectionHeader}>Upcoming Events</Text>
+                
+                {isLoading ? (
+                    <View style={styles.centerContent}>
+                        <Text>Loading events...</Text>
+                    </View>
+                ) : error ? (
+                    <View style={styles.centerContent}>
+                        <Text style={styles.errorText}>{error}</Text>
+                        <TouchableOpacity style={styles.retryButton} onPress={fetchEvents}>
+                            <Text style={styles.retryButtonText}>Retry</Text>
+                        </TouchableOpacity>
+                    </View>
+                ) : events.length > 0 ? (
+                    events.map((event, index) => (
+                        <View key={index} style={styles.eventItem}>
+                            <Text style={styles.eventTitle}>{event.title}</Text>
+                            <Text style={styles.eventText}>Date: {event.date}</Text>
+                            <Text style={styles.eventText}>Time: {event.time}</Text>
+                            <Text style={styles.eventText}>Location: {event.loc}</Text>
+                        </View>
+                    ))
+                ) : (
+                    <View style={styles.centerContent}>
+                        <Text style={styles.noEventsText}>No upcoming events</Text>
+                    </View>
                 )}
             </View>
             <View style={styles.bottomSpacing} />
@@ -278,5 +413,45 @@ const styles = StyleSheet.create({
         color: '#fff',
         fontSize: 16,
         fontWeight: '600',
-    }
+    },
+
+    loadingContainer: {
+        padding: 20,
+        alignItems: 'center',
+    },
+    loadingText: {
+        fontSize: 16,
+        color: '#666',
+    },
+    errorContainer: {
+        padding: 20,
+        alignItems: 'center',
+        backgroundColor: '#ffeeee',
+        borderRadius: 10,
+        marginBottom: 15,
+    },
+    errorText: {
+        fontSize: 16,
+        color: '#d32f2f',
+        marginBottom: 10,
+    },
+    retryButton: {
+        backgroundColor: '#d32f2f',
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 20,
+    },
+    retryButtonText: {
+        color: 'white',
+        fontWeight: '600',
+    },
+    centerContent: {
+        alignItems: 'center',
+        padding: 20,
+    },
+    noEventsText: {
+        fontSize: 16,
+        color: '#666',
+        fontStyle: 'italic',
+    },
 });
