@@ -147,10 +147,97 @@ export async function fetchTodayAgendaByCaretaker(
     }
 }
 
+// Get all signed-up activities of today for the caretaker’s assigned residents.
+// Input: caretaker ID and today's date
+// For testing caretaker id is hardcoded now:
+caretestId = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
+export async function fetchResidentActivityChecklist(
+  caretakerID: string,
+  setResidentActivityChecklist: (rows: any[]) => void
+) {
+  //const today = new Date().toISOString().split("T")[0];
+  const today = "2025-04-28";  // Hardcoded for testing
+
+  // 1. Get resident_ids assigned to caretaker
+  const { data: assignmentData, error: assignmentError } = await supabase
+    .from('resident_caretaker_assignments')
+    .select('resident_id')
+    .eq('caretaker_id', caretakerID);
+
+  if (assignmentError || !assignmentData) {
+    console.error("Error fetching caretaker assignments:", assignmentError);
+    setResidentActivityChecklist([]);
+    return;
+  }
+
+  const residentIds = assignmentData.map((row) => row.resident_id);
+
+  if (residentIds.length === 0) return;
+
+  // 2. Get all activity signups for these residents
+  const { data: signupData, error: signupError } = await supabase
+    .from('resident_activity_signups')
+    .select('resident_id, activity_id')
+    .in('resident_id', residentIds);
+
+  if (signupError || !signupData) {
+    console.error("Error fetching activity signups:", signupError);
+    setResidentActivityChecklist([]);
+    return;
+  }
+
+  const activityIds = signupData.map((row) => row.activity_id);
+
+  if (activityIds.length === 0) return;
+
+  // 3. Get activity details for today
+  const { data: activityData, error: activityError } = await supabase
+    .from('activities')
+    .select('id, activity_name, time, location')
+    .in('id', activityIds);
+
+  if (activityError || !activityData) {
+    console.error("Error fetching activity info:", activityError);
+    setResidentActivityChecklist([]);
+    return;
+  }
+
+  const activitiesToday = activityData.filter(a => a.time?.startsWith(today));
+  const activitiesById = Object.fromEntries(activitiesToday.map(a => [a.id, a]));
+
+  // 4. Map signup to resident names
+  const { data: residentData } = await supabase
+    .from('residents')
+    .select('resident_id, full_name')
+    .in('resident_id', residentIds);
+
+  const nameMap = Object.fromEntries(residentData.map(r => [r.resident_id, r.full_name]));
+
+  const result = signupData
+    .filter(s => activitiesById[s.activity_id])
+    .map(s => ({
+      resident_name: nameMap[s.resident_id] || "Unknown",
+      activity_name: activitiesById[s.activity_id].activity_name,
+      time: new Date(activitiesById[s.activity_id].time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      location: activitiesById[s.activity_id].location || "Common Area",
+      done: false,
+    }))
+    .sort((a, b) => {
+      if (a.resident_name < b.resident_name) return -1;
+      if (a.resident_name > b.resident_name) return 1;
+      return a.time.localeCompare(b.time);
+    });
+
+  setResidentActivityChecklist(result);
+}
+// ------------------------------------------------------------------------------
+
 
 export function CaretakerLanding() {
     const [userId, setUserId] = useState<string | null>(null);
     const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
+
+    const [residentActivityChecklist, setResidentActivityChecklist] = useState<any[]>([]);
 
     useEffect(() => {
         fetchSessionUserId(setUserId);
@@ -161,7 +248,7 @@ export function CaretakerLanding() {
         fetchCaretakerId_byUserId(userId, setCaretakerId);
     }
     }, [userId]);
-    
+
     const navigation = useNavigation<CaretakerLandingNavigationProp>();
     const [agenda, setAgenda] = useState<AgendaItem[]>([]);
 
@@ -199,6 +286,12 @@ export function CaretakerLanding() {
             fetchCaretakerName(caretakerId, setFirstName);
         }
     }, []);
+
+    // Fetch residents' signed up activities
+    useEffect(() => {
+      fetchResidentActivityChecklist(caretestId, setResidentActivityChecklist);
+    }, []);
+
 
     // ------ fetch backend data END --------- //
 
@@ -306,6 +399,51 @@ export function CaretakerLanding() {
                     </View>
                 ))}
             </View>
+
+      {/* Resident signed up activity today */}
+      <View style={styles.separator} />
+      <Text style={styles.sectionTitle1}> Today's Resident Activity Sign-ups </Text>
+      <View style={styles.table}>
+          <View style={styles.tableHeader}>
+          <Text style={styles.headerCell}>Resident</Text>
+          <Text style={styles.headerCell}>Activity</Text>
+          <Text style={styles.headerCell}>Time</Text>
+          <Text style={styles.headerCell}>Location</Text>
+          <Text style={styles.headerCell}>Done</Text>
+      </View>
+      {residentActivityChecklist.length > 0 ? (
+        residentActivityChecklist.map((item, idx) => (
+          <View key={idx} style={styles.tableRow}>
+            <Text style={[styles.cell, item.done && styles.crossedOut]}>
+              {item.resident_name}
+            </Text>
+            <Text style={[styles.cell, item.done && styles.crossedOut]}>
+              {item.activity_name}
+            </Text>
+            <Text style={[styles.cell, item.done && styles.crossedOut]}>
+              {item.time}
+            </Text>
+            <Text style={[styles.cell, item.done && styles.crossedOut]}>
+              {item.location}
+            </Text>
+            <View style={styles.cellcheckbox}>
+            <Checkbox
+              value={!!item.done}
+              onValueChange={() => {
+                const updated = [...residentActivityChecklist];
+                updated[idx].done = !updated[idx].done;
+                setResidentActivityChecklist(updated);
+              }}
+            color={item.done ? '#0d98ba' : undefined}
+            />
+            </View>
+            </View>
+          ))
+        ) : (
+          <Text style={styles.noEventsText}>No signed-up activities found for today.</Text>
+          )}
+        </View>
+
 
             <View style={styles.bottomSpacing} />
         </ScrollView>
@@ -432,4 +570,9 @@ const styles = StyleSheet.create({
     bottomSpacing: {
         height: 50, // Add extra space at the bottom for scrolling
     },
+    crossedOut: {
+      textDecorationLine: 'line-through',
+      color: '#aaa',
+    },
+
 });
