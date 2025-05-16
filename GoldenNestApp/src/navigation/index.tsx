@@ -52,7 +52,7 @@ export function Navigation({ session, userType }: { session: Session | null, use
         <Stack.Screen 
           name="Questionnaire" 
           component={Questionnaire} 
-          options={{ title: 'Senior Questionnair' }} 
+          options={{ title: 'Get to Know You' }} 
         />
 
         {/* Landing Pages */}
