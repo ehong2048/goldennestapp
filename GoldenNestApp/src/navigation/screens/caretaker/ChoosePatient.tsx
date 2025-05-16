@@ -2,18 +2,27 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, Button, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../../../config/supabase';
+import { fetchSessionUserId, fetchCaretakerId_byUserId } from '../../../utils/supabaseUtils';
 
 export default function ChoosePatient() {
   const [patients, setPatients] = useState<any[]>([]);
   const [newPatientName, setNewPatientName] = useState('');
   const [selectedPatient, setSelectedPatient] = useState('');
-  const [type, setType] = useState('event');
-  const [activity, setActivity] = useState('');
+  const [eventType, setEventType] = useState<'medicine' | 'family_visit' | 'physical_therapy'>('medicine');
+  const [medicationName, setMedicationName] = useState('');
+  const [dosage, setDosage] = useState('');
+  const [visitorNames, setVisitorNames] = useState('');
+  const [relationship, setRelationship] = useState('');
+  const [therapyType, setTherapyType] = useState('');
+  const [doctorName, setDoctorName] = useState('');
   const [date, setDate] = useState(new Date());
   const [time, setTime] = useState(new Date());
   const [location, setLocation] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [caretakerId, setCaretakerId] = useState<string | null>(null);
+  const [notes, setNotes] = useState('');
 
   useEffect(() => {
     const fetchPatients = async () => {
@@ -29,6 +38,16 @@ export default function ChoosePatient() {
     };
     fetchPatients();
   }, []);
+
+  useEffect(() => {
+    fetchSessionUserId(setUserId);
+  }, []);
+
+  useEffect(() => {
+    if (userId) {
+      fetchCaretakerId_byUserId(userId, setCaretakerId);
+    }
+  }, [userId]);
 
   const handleAddPatient = async () => {
     if (!newPatientName.trim()) {
@@ -47,35 +66,105 @@ export default function ChoosePatient() {
       setPatients([...patients, data[0]]);
       setNewPatientName('');
       setSelectedPatient(data[0].resident_id);
+      if (caretakerId) {
+        const { error: assignError } = await supabase
+          .from('resident_caretaker_assignments')
+          .insert([{ resident_id: data[0].resident_id, caretaker_id: caretakerId }]);
+        if (assignError) {
+          Alert.alert('Error assigning caretaker', assignError.message);
+        }
+      }
     }
   };
 
   const handleAssign = async () => {
-    if (!selectedPatient || !activity || !location) {
-      Alert.alert('Please fill out all fields');
+    if (!selectedPatient || (eventType === 'medicine' && (!medicationName || !dosage || !location))) {
+      Alert.alert('Please fill out all required fields');
       return;
     }
-    const selectedPatientObj = patients.find((p) => p.resident_id === selectedPatient);
+    const selectedPatientObj = patients.find((p: any) => p.resident_id === selectedPatient);
     if (!selectedPatientObj) return;
     const formattedDate = date.toISOString().split('T')[0];
     const formattedTime = time.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
-    const { error } = await supabase.from('resident_calendars').insert([
+    const combinedDateTime = new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      time.getHours(),
+      time.getMinutes()
+    );
+    const isoDateTime = combinedDateTime.toISOString();
+    const { data: calendarData, error } = await supabase.from('resident_calendars').insert([
       {
         resident_id: selectedPatientObj.resident_id,
-        type,
-        activity,
+        type: eventType,
+        activity: eventType === 'medicine' ? medicationName : eventType === 'family_visit' ? visitorNames : therapyType,
         date: formattedDate,
         time: formattedTime,
         location,
       },
-    ]);
+    ]).select();
     if (error) {
       Alert.alert('Error assigning event', error.message);
       return;
     }
-    setActivity('');
+    if (calendarData && calendarData.length > 0) {
+      const resident_calendar_id = calendarData[0].id;
+      let eventError = null;
+      if (eventType === 'medicine') {
+        const { error: medError } = await supabase.from('medicines').insert([
+          {
+            resident_calendar_id,
+            medication_name: medicationName,
+            dosage,
+            location,
+            notes,
+            caretaker_id: caretakerId,
+            time: isoDateTime,
+          },
+        ]);
+        eventError = medError;
+      } else if (eventType === 'family_visit') {
+        const { error: visitError } = await supabase.from('family_visits').insert([
+          {
+            resident_calendar_id,
+            visitor_names: visitorNames,
+            relationships: relationship,
+            notes,
+            time: isoDateTime,
+            caretaker_id: caretakerId,
+            location,
+          },
+        ]);
+        eventError = visitError;
+      } else if (eventType === 'physical_therapy') {
+        const { error: therapyError } = await supabase.from('physical_therapies').insert([
+          {
+            resident_calendar_id,
+            therapy_type: therapyType,
+            doctor_name: doctorName,
+            notes,
+            time: isoDateTime,
+            caretaker_id: caretakerId,
+            location,
+          },
+        ]);
+        eventError = therapyError;
+      }
+      if (eventError) {
+        Alert.alert('Error adding event details', eventError.message);
+        return;
+      }
+    }
+    setMedicationName('');
+    setDosage('');
+    setVisitorNames('');
+    setRelationship('');
+    setTherapyType('');
+    setDoctorName('');
     setLocation('');
-    Alert.alert('Success', `${type === 'event' ? 'Event' : 'Medication'} assigned!`);
+    setNotes('');
+    Alert.alert('Success', 'Event assigned!');
   };
 
   return (
@@ -94,7 +183,7 @@ export default function ChoosePatient() {
 
       <Text style={styles.sectionTitle}>Select Patient</Text>
       <View style={styles.patientList}>
-        {patients.map((patient) => (
+        {patients.map((patient: any) => (
           <TouchableOpacity
             key={patient.full_name}
             onPress={() => setSelectedPatient(patient.resident_id)}
@@ -113,29 +202,109 @@ export default function ChoosePatient() {
         ))}
       </View>
 
-      <Text style={styles.sectionTitle}>Select Type</Text>
+      <Text style={styles.sectionTitle}>Select Event Type</Text>
       <View style={styles.typeContainer}>
         <TouchableOpacity
-          onPress={() => setType('event')}
-          style={[styles.typeButton, type === 'event' && styles.selectedType]}
+          onPress={() => setEventType('medicine')}
+          style={[styles.typeButton, eventType === 'medicine' && styles.selectedType]}
         >
-          <Text style={[styles.typeText, type === 'event' && styles.selectedTypeText]}>Event</Text>
+          <Text style={[styles.typeText, eventType === 'medicine' && styles.selectedTypeText]}>Medicine</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={() => setType('medication')}
-          style={[styles.typeButton, type === 'medication' && styles.selectedType]}
+          onPress={() => setEventType('family_visit')}
+          style={[styles.typeButton, eventType === 'family_visit' && styles.selectedType]}
         >
-          <Text style={[styles.typeText, type === 'medication' && styles.selectedTypeText]}>Medication</Text>
+          <Text style={[styles.typeText, eventType === 'family_visit' && styles.selectedTypeText]}>Family Visit</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setEventType('physical_therapy')}
+          style={[styles.typeButton, eventType === 'physical_therapy' && styles.selectedType]}
+        >
+          <Text style={[styles.typeText, eventType === 'physical_therapy' && styles.selectedTypeText]}>Physical Therapy</Text>
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.sectionTitle}>Event Details</Text>
-      <TextInput
-        placeholder={type === 'event' ? 'Enter event name (e.g., Morning Walk)' : 'Enter medication name'}
-        value={activity}
-        onChangeText={setActivity}
-        style={styles.input}
-      />
+      {eventType === 'medicine' && (
+        <>
+          <Text style={styles.instructions}>Please fill out the following details for the medicine event:</Text>
+          <Text style={styles.sectionTitle}>Medicine Details</Text>
+          <Text style={styles.fieldLabel}>Medication Name:</Text>
+          <TextInput
+            placeholder="Medication Name"
+            value={medicationName}
+            onChangeText={setMedicationName}
+            style={styles.input}
+          />
+          <Text style={styles.fieldLabel}>Dosage:</Text>
+          <TextInput
+            placeholder="Dosage (e.g., 500mg)"
+            value={dosage}
+            onChangeText={setDosage}
+            style={styles.input}
+          />
+          <Text style={styles.fieldLabel}>Notes (optional):</Text>
+          <TextInput
+            placeholder="Notes (optional)"
+            value={notes}
+            onChangeText={setNotes}
+            style={styles.input}
+          />
+        </>
+      )}
+      {eventType === 'family_visit' && (
+        <>
+          <Text style={styles.instructions}>Please fill out the following details for the family visit event:</Text>
+          <Text style={styles.sectionTitle}>Family Visit Details</Text>
+          <Text style={styles.fieldLabel}>Visitor Names:</Text>
+          <TextInput
+            placeholder="Visitor Names (comma separated)"
+            value={visitorNames}
+            onChangeText={setVisitorNames}
+            style={styles.input}
+          />
+          <Text style={styles.fieldLabel}>Relationship:</Text>
+          <TextInput
+            placeholder="Relationship (e.g., Son, Daughter)"
+            value={relationship}
+            onChangeText={setRelationship}
+            style={styles.input}
+          />
+          <Text style={styles.fieldLabel}>Notes (optional):</Text>
+          <TextInput
+            placeholder="Notes (optional)"
+            value={notes}
+            onChangeText={setNotes}
+            style={styles.input}
+          />
+        </>
+      )}
+      {eventType === 'physical_therapy' && (
+        <>
+          <Text style={styles.instructions}>Please fill out the following details for the physical therapy event:</Text>
+          <Text style={styles.sectionTitle}>Physical Therapy Details</Text>
+          <Text style={styles.fieldLabel}>Therapy Type:</Text>
+          <TextInput
+            placeholder="Therapy Type (e.g., Stretching)"
+            value={therapyType}
+            onChangeText={setTherapyType}
+            style={styles.input}
+          />
+          <Text style={styles.fieldLabel}>Doctor Name:</Text>
+          <TextInput
+            placeholder="Doctor Name"
+            value={doctorName}
+            onChangeText={setDoctorName}
+            style={styles.input}
+          />
+          <Text style={styles.fieldLabel}>Notes (optional):</Text>
+          <TextInput
+            placeholder="Notes (optional)"
+            value={notes}
+            onChangeText={setNotes}
+            style={styles.input}
+          />
+        </>
+      )}
 
       <Text style={styles.sectionTitle}>Date, Time, Location</Text>
       <TouchableOpacity
@@ -148,7 +317,7 @@ export default function ChoosePatient() {
         <DateTimePicker
           value={date}
           mode="date"
-          onChange={(event, selectedDate) => {
+          onChange={(event: any, selectedDate: Date | undefined) => {
             setShowDatePicker(false);
             if (selectedDate) setDate(selectedDate);
           }}
@@ -165,13 +334,14 @@ export default function ChoosePatient() {
         <DateTimePicker
           value={time}
           mode="time"
-          onChange={(event, selectedTime) => {
+          onChange={(event: any, selectedTime: Date | undefined) => {
             setShowTimePicker(false);
             if (selectedTime) setTime(selectedTime);
           }}
         />
       )}
 
+      <Text style={styles.fieldLabel}><Text style={{fontWeight: 'bold'}}>Location:</Text></Text>
       <TextInput
         placeholder="Enter location (e.g., Room 102, Garden)"
         value={location}
@@ -259,5 +429,18 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     marginBottom: 10,
+  },
+  fieldLabel: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginTop: 10,
+    marginBottom: 2,
+  },
+  instructions: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#444',
+    marginBottom: 8,
+    marginTop: 8,
   },
 }); 
