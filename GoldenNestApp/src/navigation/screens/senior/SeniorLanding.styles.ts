@@ -123,24 +123,32 @@ export const styles = StyleSheet.create({
     fontWeight: 'bold',
     letterSpacing: 1,
   },
-  emergencyWrapper: {
-    alignItems: 'center',
-    marginRight: 12,
-  },
 
-  emergencyLabel: {
-    fontSize: 10,
-    color: '#888',
-    marginTop: 4,
+  emergencyFloatingButton: {
+    position: 'absolute',
+    bottom: 20,
+    left: 20,
+    zIndex: 999,
+    flexDirection: 'column',
+    alignItems: 'center',
   },
   emergencyButton: {
-    backgroundColor: "red",
-    borderRadius: 6,
-    width: 36,
-    height: 36,
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: '#d9534f',
+    padding: 12,
+    borderRadius: 30,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
   },
+  emergencyLabel: {
+    marginTop: 4,
+    fontSize: 12,
+    fontWeight: '500',
+    color: 'black',
+  },
+
   suggestionsRow: {
     flexDirection: "row",
     justifyContent: "flex-start",

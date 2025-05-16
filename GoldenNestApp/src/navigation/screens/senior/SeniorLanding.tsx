@@ -15,7 +15,8 @@ type SeniorLandingNavigationProp = StackNavigationProp<RootStackParamList, 'Seni
 // TEMPORARY: id for David Miller, hard-copied for now until login is linked to backend as well
 // refer to Supabase residents table to find his details
 // const resident_id = "b4bce180-e290-432d-9c5b-27f00cd0e75a"
-// const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
+//const resident_id = "5d6b30ff-7e18-456b-b858-06f38a94da10"
+const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c" //Hardcoded for now
 
 
 // This function takes today's date, the resident's calendar id, resident's activity ids;
@@ -100,6 +101,7 @@ export async function fetchTodayAgenda(
     const formattedEvents = allEvents.map((event) => ({
       ...event,
       time: event.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      rawTime: event.time,
     }));
 
     setTodayAgenda(formattedEvents);
@@ -114,7 +116,10 @@ async function fetchCaretakerActivities(
   const res = await supabase
     .from('activities')
     .select('*')
-    .eq('caretaker_id', caretaker_id);
+    .eq('caretaker_id', caretaker_id)
+    //For testing (Only include known, real activity names)
+    .in('activity_name', ["Morning Stretch", "Knitting Club",
+      "Yoga Class", "Cooking Class"]);
 
   if (!res.error) setCaretakerActivities(res.data);
   else {
@@ -123,6 +128,37 @@ async function fetchCaretakerActivities(
   }
 }
 
+// Make emergency call
+const handleEmergencyPress = async () => {
+  const testNumber = "1234567890";
+  const url = `tel:${testNumber}`;
+
+  if (Platform.OS === 'web') {
+    // Web confirmation dialog
+    alert("Emergency Call");
+    const confirmed = window.confirm(`Are you sure you want to call ${testNumber}?`);
+    if (confirmed) {
+      alert(`Simulated emergency call to ${testNumber}`);
+      window.open(url);
+    }
+    return;
+  }
+  Alert.alert(
+    "Emergency Call",
+    `Are you sure you want to call ${testNumber}?`,
+    [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Call",
+        style: "destructive",
+        onPress: async () => {
+          const supported = await Linking.canOpenURL(url);
+          if (supported) {
+            Linking.openURL(url);
+          } else {
+            Alert.alert("Error", "Phone call not supported on this device.");}},},],
+          { cancelable: true });
+  };
 
 // ----------------------------------------------------------------------------------------
 
@@ -140,13 +176,11 @@ export function SeniorLanding() {
     }
   }, [userId]);
 
-
-  // gets today's date, which we need for determining the agenda for today
-  // const today = new Date();
   const navigation = useNavigation<SeniorLandingNavigationProp>();
 
-  // TEMPORARY: Hardcoded today's date for now
-  const today = new Date('2025-04-28T09:00:00');
+  // gets today's date, which we need for determining the agenda for today
+  const today = new Date();
+  // const today = new Date('2025-04-28T09:00:00'); For testing
   const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
 
   const [residentCalendarId, setCalendarId] = useState<string | undefined>(undefined);
@@ -161,7 +195,7 @@ export function SeniorLanding() {
         await fetchResidentInfo(residentId, setCalendarId, setCaretakerId, setActivityIds);
       }
     };
-  
+
     fetchData();
   }, [residentId]);
 
@@ -180,10 +214,10 @@ export function SeniorLanding() {
   }, [todayDateString, residentCalendarId, ActivityIds]);
 
   useEffect(() => {
-    if (caretakerId) { // Check if caretakerId is valid
-      fetchCaretakerActivities(caretakerId, setCaretakerActivities);
+    if (caretaker_id) { // Check if caretakerId is valid
+      fetchCaretakerActivities(caretaker_id, setCaretakerActivities);
     }
-  }, [caretakerId]);
+  }, [caretaker_id]);
 
   // Select assigned activities and sign up (check the conficts before signing up)
   const [selectedActivity, setSelectedActivity] = useState<any | null>(null);
@@ -197,45 +231,40 @@ export function SeniorLanding() {
     const selectedDuration = 30 * 60 * 1000; // 30 minutes (overlap time, can be changed)
 
     const conflict = todayAgenda.some(event => {
-      if (!event.time) return false;
 
-    // Parse event.time like "07:00 PM"
-    const [timePart, period] = event.time.split(" ");
-    let [hour, minute] = timePart.split(":").map(Number);
-    if (period === "PM" && hour !== 12) hour += 12;
-    if (period === "AM" && hour === 12) hour = 0;
+      if (!event.rawTime) return false;
+      const eventTime = new Date(event.rawTime);
+      const eventTimeOnly = new Date(1970, 0, 1, eventTime.getHours(), eventTime.getMinutes()).getTime();
+      return Math.abs(eventTimeOnly - selectedTimeOnly) < selectedDuration;
+    });
 
-    const eventTimeOnly = new Date(1970, 0, 1, hour, minute).getTime();
-    return Math.abs(eventTimeOnly - selectedTimeOnly) < selectedDuration;
-  });
-  //Check conflicts (overlap within 30 minuts)
-  if (conflict) {
-    const message = "This activity overlaps with another event in your schedule.";
-    Platform.OS === 'web'
-      ? alert(message)
-      : Alert.alert("Schedule Conflict", message);
-    return;
-  }
+    //Check conflicts (overlap within 30 minuts)
+    if (conflict) {
+      const message = "This activity overlaps with another event in your schedule.";
+      Platform.OS === 'web'
+        ? alert(message)
+        : Alert.alert("Schedule Conflict", message);
+        return;
+      }
 
-  const { error } = await supabase
-    .from('resident_activity_signups')
-    .upsert(
-      [{ resident_id: residentId, activity_id: selectedActivity.id }],
-      { onConflict: ['resident_id', 'activity_id'] }
-    );
+    const { error } = await supabase
+      .from('resident_activity_signups')
+      .upsert(
+        [{ resident_id: residentId, activity_id: selectedActivity.id }],
+        { onConflict: ['resident_id', 'activity_id'] }
+      );
 
-  if (error) {
-    Platform.OS === 'web'
-      ? alert("Error. Could not sign up for activity.")
-      : Alert.alert("Error", "Could not sign up for activity.");
-  } else {
-    Platform.OS === 'web'
-      ? alert("Success! Activity added to your calendar!")
-      : Alert.alert("Success", "Activity added to your calendar!");
-    setSelectedActivity(null);
-  }
-};
-
+    if (error) {
+      Platform.OS === 'web'
+        ? alert("Error. Could not sign up for activity.")
+        : Alert.alert("Error", "Could not sign up for activity.");
+    } else {
+      Platform.OS === 'web'
+        ? alert("Success! Activity added to your calendar!")
+        : Alert.alert("Success", "Activity added to your calendar!");
+        setSelectedActivity(null);
+      }
+    };
 
   return (
     <SafeAreaView style={styles.wrapper}>
@@ -276,7 +305,6 @@ export function SeniorLanding() {
         </View>
 
         <View style={styles.buttonRow}>
-
           <View style={styles.centeredCalendarWrapper}>
             <TouchableOpacity
               style={styles.calendarUnderTableButton}
@@ -325,6 +353,13 @@ export function SeniorLanding() {
       </View>
       )}
 
+      {/* Floating Emergency Button at bottom left */}
+      <View style={styles.emergencyFloatingButton}>
+      <TouchableOpacity style={styles.emergencyButton} onPress={handleEmergencyPress}>
+        <Ionicons name="alert-circle" size={16} color="white" />
+      </TouchableOpacity>
+      <Text style={styles.emergencyLabel}>Emergency</Text>
+      </View>
 
     </SafeAreaView>
   );
