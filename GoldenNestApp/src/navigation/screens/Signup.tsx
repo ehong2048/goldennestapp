@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../App';
 import { supabase } from '../../../config/supabaseClient'
+import { fetchSessionUserId, fetchSessionUserPhone } from '../../utils/supabaseUtils';
 
 type SignupNavigationProp = StackNavigationProp<RootStackParamList, 'Signup'>;
 
@@ -23,93 +24,79 @@ type UserType = 'caretaker' | 'senior' | null;
 
 export function Signup() {
   const navigation = useNavigation<SignupNavigationProp>();
+  const [userId, setUserId] = useState<string | null>(null);
+  const [userPhone, setUserPhone] = useState<string | null>(null);
+  
+  useEffect(() => {
+    fetchSessionUserId(setUserId);
+    fetchSessionUserPhone(setUserPhone);
+  }, []);
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [userType, setUserType] = useState<UserType>(null);
   const [loading, setLoading] = useState(false)
 
   const validateInputs = () => {
-    if (!firstName.trim() || !lastName.trim() || !email.trim() || !password.trim()) {
+    if (!firstName.trim() || !lastName.trim()) {
       Alert.alert('Error', 'Please fill in all fields');
       return false;
     }
-
     if (!userType) {
       Alert.alert('Error', 'Please select if you are a caretaker or senior');
       return false;
     }
-
-    if (password !== confirmPassword) {
-      Alert.alert('Error', 'Passwords do not match');
-      return false;
-    }
-
     return true;
   };
 
-  async function signUpWithEmail() {
+  async function createUserProfile() {
     if (!validateInputs()) return;
 
     setLoading(true)
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-    });
 
-    if (error) {
-      Alert.alert('Sign Up Failed', error.message);
-      setLoading(false);
-      return;
+    // Store additional user info in the 'user_profiles' table on Supabase
+    const { error: profileError } = await supabase
+      .from('user_profiles')
+      .insert({
+        id: userId,
+        first_name: firstName,
+        last_name: lastName,
+        user_type: userType,
+        phone: userPhone
+      });
+
+    if (profileError) {
+      Alert.alert('Profile Creation Failed', profileError.message);
     }
 
-    if (data.user) {
-      // Store additional user info in the 'user_profiles' table on Supabase
-      const { error: profileError } = await supabase
-        .from('user_profiles')
-        .insert({
-          id: data.user.id,
-          first_name: firstName,
-          last_name: lastName,
-          user_type: userType,
-          email: email
-        });
-
-      if (profileError) {
-        Alert.alert('Profile Creation Failed', profileError.message);
+    // TODO: Also need to insert a calendar assignment and possibly a caretaker for each resident
+    if (userType == 'senior') {
+      // Insert resident data into the 'residents' table
+      const { error: residentError } = await supabase
+      .from('residents')
+      .insert({
+        full_name: firstName + ' ' + lastName,
+        user_profiles_id: userId
+      });
+      if (residentError) {
+        Alert.alert('Resident Creation Failed', residentError.message);
       }
+      navigation.navigate('Questionnaire');
 
-      if (userType == 'senior') {
-        // Insert resident data into the 'residents' table
-        const { error: residentError } = await supabase
-        .from('residents')
-        .insert({
-          full_name: firstName + ' ' + lastName,
-          user_profiles_id: data.user.id
-        });
-        if (residentError) {
-          Alert.alert('Resident Creation Failed', residentError.message);
-        }
-        navigation.navigate('Questionnaire');
-
-      } else if (userType == 'caretaker') {
-        // Insert caretaker data into the 'caretakers' table
-        const { error: caretakerError } = await supabase
-        .from('caretakers')
-        .insert({
-          full_name: firstName + ' ' + lastName,
-          user_profiles_id: data.user.id
-        });
-        if (caretakerError) {
-          Alert.alert('Caretaker Creation Failed', caretakerError.message);
-        }
-        navigation.navigate('CaretakerLanding');
+    } else if (userType == 'caretaker') {
+      // Insert caretaker data into the 'caretakers' table
+      const { error: caretakerError } = await supabase
+      .from('caretakers')
+      .insert({
+        full_name: firstName + ' ' + lastName,
+        user_profiles_id: userId
+      });
+      if (caretakerError) {
+        Alert.alert('Caretaker Creation Failed', caretakerError.message);
       }
-      setLoading(false);
+      navigation.navigate('CaretakerLanding');
     }
+    setLoading(false);
   }
 
   return (
@@ -148,44 +135,7 @@ export function Signup() {
                 onChangeText={setLastName}
               />
             </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Email</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your email"
-                placeholderTextColor="example@gmail.com"
-                autoCapitalize="none"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Choose a password"
-                placeholderTextColor="#999"
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Confirm Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Confirm your password"
-                placeholderTextColor="#999"
-                secureTextEntry
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-              />
-            </View>
-
+            
             <View style={styles.roleContainer}>
               <Text style={styles.inputLabel}>I am a:</Text>
               <View style={styles.roleButtonsContainer}>
@@ -227,7 +177,7 @@ export function Signup() {
 
             <TouchableOpacity
                 style={styles.signupButton}
-                onPress={signUpWithEmail}
+                onPress={createUserProfile}
               >
               <Text style={styles.signupButtonText}>Create Account</Text>
             </TouchableOpacity>
@@ -355,10 +305,4 @@ const styles = StyleSheet.create({
   loginLinkContainer: {
     overflow: 'hidden',
   },
-  buttonWrapper: {
-    margin: 10,
-    padding: 10,
-    backgroundColor: '#007BFF',
-    borderRadius: 5,
-  }
 });
