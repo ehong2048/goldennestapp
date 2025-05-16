@@ -41,49 +41,50 @@ export async function fetchTodayAgendaByCaretaker(
         return; // Prevent the query from running
     }
 
-    const todayStart = `${todayDateString}T00:00:00`;
-    const todayEnd = `${todayDateString}T23:59:59`;
+// Convert local start and end of today to UTC ISO strings
+const localStart = new Date();
+localStart.setHours(0, 0, 0, 0);
 
-    const [medicationsRes, therapiesRes, visitsRes, activitiesRes, calendarsRes] = await Promise.all([
-        supabase
-            .from('medicines')
-            .select('*')
-            .gte('time', todayStart)
-            .lte('time', todayEnd)
-            .eq('caretaker_id', caretakerId),
+const localEnd = new Date();
+localEnd.setHours(23, 59, 59, 999);
 
-        supabase
-            .from('physical_therapies')
-            .select('*')
-            .gte('time', todayStart)
-            .lte('time', todayEnd)
-            .eq('caretaker_id', caretakerId),
+const todayStartUTC = localStart.toISOString(); // e.g., "2025-05-15T07:00:00.000Z" (if in PDT)
+const todayEndUTC = localEnd.toISOString();
 
-        supabase
-            .from('family_visits')
-            .select('*')
-            .gte('time', todayStart)
-            .lte('time', todayEnd)
-            .eq('caretaker_id', caretakerId),
+// Query Supabase using UTC times
+const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.all([
+    supabase
+        .from('medicines')
+        .select('*')
+        .gte('time', todayStartUTC)
+        .lte('time', todayEndUTC)
+        .eq('caretaker_id', caretakerId),
 
-        supabase
-            .from('activities')
-            .select('*')
-            .gte('time', todayStart)
-            .lte('time', todayEnd)
-            .eq('caretaker_id', caretakerId),
+    supabase
+        .from('physical_therapies')
+        .select('*')
+        .gte('time', todayStartUTC)
+        .lte('time', todayEndUTC)
+        .eq('caretaker_id', caretakerId),
 
-        supabase
-            .from('resident_calendars')
-            .select('*, residents(full_name)')
-            .eq('date', todayDateString),
-    ]);
+    supabase
+        .from('family_visits')
+        .select('*')
+        .gte('time', todayStartUTC)
+        .lte('time', todayEndUTC)
+        .eq('caretaker_id', caretakerId),
 
-    console.log('resident_calendars data:', calendarsRes.data);
+    supabase
+        .from('activities')
+        .select('*')
+        .gte('time', todayStartUTC)
+        .lte('time', todayEndUTC)
+        .eq('caretaker_id', caretakerId),
+]);
 
     // Combine and sort the agenda by time
-    if (medicationsRes.error || therapiesRes.error || visitsRes.error || activitiesRes.error || calendarsRes.error) {
-        console.error("Error fetching today's data:", medicationsRes.error, therapiesRes.error, visitsRes.error, activitiesRes.error, calendarsRes.error);
+    if (medicationsRes.error || therapiesRes.error || visitsRes.error || activitiesRes.error) {
+        console.error("Error fetching today's data:", medicationsRes.error, therapiesRes.error, visitsRes.error, activitiesRes.error);
     } else {
         const allEvents = [
             ...(medicationsRes.data ?? []).map((med) => ({
@@ -113,34 +114,16 @@ export async function fetchTodayAgendaByCaretaker(
                 location: activity.location || "Common Area",
                 patient_name: null,
                 event_type: "activity",
-            })),
-            ...(calendarsRes.data ?? []).map((event) => ({
-                id: event.id,
-                done: event.done,
-                name: event.activity,
-                time: event.time,
-                location: event.location,
-                patient_name: event.residents?.full_name || "",
-                event_type: event.type,
-            })),
+            }))
         ];
 
         // Sort by time
-        allEvents.sort((a, b) => {
-            // If time is a string (from resident_calendars), compare as strings
-            if (typeof a.time === 'string' && typeof b.time === 'string') {
-                return a.time.localeCompare(b.time);
-            }
-            // Otherwise, compare as dates
-            return new Date(a.time).getTime() - new Date(b.time).getTime();
-        });
+        allEvents.sort((a, b) => a.time.getTime() - b.time.getTime());
 
-        // Format time for display
+        // Format time
         const formattedEvents = allEvents.map((event) => ({
             ...event,
-            time: typeof event.time === 'string'
-                ? (event.time ? event.time.slice(0, 5) : '') // e.g., '01:42'
-                : new Date(event.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            time: event.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         }));
 
         setTodayAgenda(formattedEvents);
@@ -256,9 +239,8 @@ export function CaretakerLanding() {
         useCallback(() => {
             // Use local date instead of UTC
             const today = new Date();
-            const todayDateString = today.getFullYear() + '-' +
-                String(today.getMonth() + 1).padStart(2, '0') + '-' +
-                String(today.getDate()).padStart(2, '0');
+            const todayDateString = today.toLocaleDateString('en-CA'); // en-CA gives you YYYY-MM-DD
+            console.log(todayDateString);
 
             if (caretakerId) {
                 fetchTodayAgendaByCaretaker(todayDateString, caretakerId, (events) => {
@@ -282,10 +264,10 @@ export function CaretakerLanding() {
     const [firstName, setFirstName] = useState<string>("");
 
     useEffect(() => {
-        if (caretakerId){
-            fetchCaretakerName(caretakerId, setFirstName);
-        }
-    }, []);
+    if (caretakerId) {
+        fetchCaretakerName(caretakerId, setFirstName);
+    }
+}, [caretakerId]);
 
     // Fetch residents' signed up activities
     useEffect(() => {
@@ -319,7 +301,11 @@ export function CaretakerLanding() {
     return (
         <ScrollView style={styles.container}>
             <Image source={require("./images/welcomeimg.png")} style={styles.welcomeImage} />
-            <Text style={styles.welcomeText}>Welcome, {firstName}! </Text>
+            <Text style={styles.welcomeText}>Welcome, 
+                {firstName ? (
+                    <Text style={styles.welcomeText}> {firstName}!</Text>
+                ) : null}
+            </Text>
             <View style={styles.separator} />
 
             <Text style={styles.sectionTitle1}>What would you like to do? </Text>
@@ -440,7 +426,7 @@ export function CaretakerLanding() {
             </View>
           ))
         ) : (
-          <Text style={styles.noEventsText}>No signed-up activities found for today.</Text>
+          <Text style={styles.buttonText}>No signed-up activities found for today...</Text>
           )}
         </View>
 
