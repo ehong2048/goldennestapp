@@ -35,12 +35,6 @@ AppState.addEventListener('change', (state) => {
   }
 })
 
-
-
-
-
-// NOTE FROM EMMA: the functions below are for phone authentication. 
-// As of right now, we are waiting for our "From" phone number to be approved on Twilio, so it can't send OTP messages yet.
 /**
  * Sends an OTP to the given phone number for authentication
  * @param {string} phone - The phone number including country code (e.g., +1234567890)
@@ -71,7 +65,9 @@ export async function sendOTP(phone) {
   
       if (error) throw error;
       console.log('Login successful:', data);
+      return data;
     } catch (error) {
       console.error('Error verifying OTP:', error.message);
+      return null;
     }
   }

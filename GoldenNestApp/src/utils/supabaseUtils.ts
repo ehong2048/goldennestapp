@@ -13,6 +13,23 @@ export const fetchSessionUserId = async (setUserId: (id: string | null) => void)
     }
 };
 
+export const fetchSessionUserPhone = async (setUserPhone: (phone: string | null) => void) => {
+    try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error) throw error;
+
+        if (session?.user?.phone) {
+            // If phone number is directly available
+            setUserPhone(session.user.phone);
+        } else {
+            console.error("No user session found.");
+            setUserPhone(null);
+        }
+    } catch (error) {
+        console.error("Error fetching session user phone:", error);
+    }
+};
+
 
 // RESIDENT FUNCTIONS ----------------------------------------------------------------------------------------
 

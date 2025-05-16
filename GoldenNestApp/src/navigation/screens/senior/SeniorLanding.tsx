@@ -220,7 +220,7 @@ export function SeniorLanding() {
   const { error } = await supabase
     .from('resident_activity_signups')
     .upsert(
-      [{ resident_id: resident_id, activity_id: selectedActivity.id }],
+      [{ resident_id: residentId, activity_id: selectedActivity.id }],
       { onConflict: ['resident_id', 'activity_id'] }
     );
 
