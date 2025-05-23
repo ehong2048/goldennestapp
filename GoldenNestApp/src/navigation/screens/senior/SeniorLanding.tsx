@@ -1,269 +1,189 @@
 import React, { useState, useEffect } from 'react';
-import {View, Text, StyleSheet, ScrollView, TouchableOpacity, SafeAreaView, Image} from "react-native";
-import { Platform, Linking, Alert } from 'react-native';
+import {
+  View, Text, ScrollView, TouchableOpacity, SafeAreaView, Image,
+  Platform, Linking, Alert
+} from 'react-native';
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from '../../../../config/supabaseClient';
-import Checkbox from 'expo-checkbox';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './SeniorLanding.styles';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../../App';
-import { fetchSessionUserId, fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../../utils/supabaseUtils';
+import {
+  fetchSessionUserId,
+  fetchResidentId,
+  fetchResidentInfo,
+  fetchResidentName
+} from '../../../utils/supabaseUtils';
 
 type SeniorLandingNavigationProp = StackNavigationProp<RootStackParamList, 'SeniorLanding'>;
 
-// TEMPORARY: id for David Miller, hard-copied for now until login is linked to backend as well
-// refer to Supabase residents table to find his details
-// const resident_id = "b4bce180-e290-432d-9c5b-27f00cd0e75a"
-//const resident_id = "5d6b30ff-7e18-456b-b858-06f38a94da10"
-const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c" //Hardcoded for now
-
-
-// This function takes today's date, the resident's calendar id, resident's activity ids;
-//  and fetches the resident's daily agenda with events sorted by time
-export async function fetchTodayAgenda(
-  todayDateString: string,
-  residentCalendarId: string | undefined,
-  residentActivityIds: string[],
-  setTodayAgenda: (events: any[]) => void
-) {
-  if (!residentCalendarId) {
-    return; // Prevent the query from running
-  }
-
-  const todayStart = `${todayDateString}T00:00:00`;
-  const todayEnd = `${todayDateString}T23:59:59`;
-
-  const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.all([
-    supabase
-      .from('medicines')
-      .select('*')
-      .gte('time', todayStart)
-      .lte('time', todayEnd)
-      .eq('resident_calendar_id', residentCalendarId), // filter by resident calendar id
-
-    supabase
-      .from('physical_therapies')
-      .select('*')
-      .gte('time', todayStart)
-      .lte('time', todayEnd)
-      .eq('resident_calendar_id', residentCalendarId),
-
-    supabase
-      .from('family_visits')
-      .select('*')
-      .gte('time', todayStart)
-      .lte('time', todayEnd)
-      .eq('resident_calendar_id', residentCalendarId),
-
-    supabase
-      .from('activities')
-      .select('*')
-      .gte('time', todayStart)
-      .lte('time', todayEnd)
-      .in('id', residentActivityIds),  // filter by all activity ids
-  ]);
-
-  if (medicationsRes.error || therapiesRes.error || visitsRes.error || activitiesRes.error) {
-    console.error("Error fetching today's data:", medicationsRes.error, therapiesRes.error, visitsRes.error, activitiesRes.error);
-  } else {
-    const allEvents = [
-      ...(medicationsRes.data ?? []).map((med) => ({
-        name: med.medication_name,
-        time: new Date(med.time),
-        location: med.location || "Resident Room",
-        emoji: "💊",
-      })),
-      ...(therapiesRes.data ?? []).map((therapy) => ({
-        name: therapy.therapy_type,
-        time: new Date(therapy.time),
-        location: therapy.location || "Therapy Room",
-        emoji: "🧘",
-      })),
-      ...(visitsRes.data ?? []).map((visit) => ({
-        name: `Visit: ${visit.relationships}`,
-        time: new Date(visit.time),
-        location: visit.location || "Lobby",
-        emoji: "👨‍👩‍👧",
-      })),
-      ...(activitiesRes.data ?? []).map((activity) => ({
-        name: activity.activity_name,
-        time: new Date(activity.time),
-        location: activity.location || "Common Area",
-        emoji: "🎉",
-      })),
-    ];
-
-    // Sort by time
-    allEvents.sort((a, b) => a.time.getTime() - b.time.getTime());
-
-    // Format time
-    const formattedEvents = allEvents.map((event) => ({
-      ...event,
-      time: event.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      rawTime: event.time,
-    }));
-
-    setTodayAgenda(formattedEvents);
-  }
-}
-
-//Fetch Caretake assigned activities
-async function fetchCaretakerActivities(
-  caretaker_id: string,
-  setCaretakerActivities: (a: any[]) => void
-) {
-  const res = await supabase
-    .from('activities')
-    .select('*')
-    .eq('caretaker_id', caretaker_id)
-    //For testing (Only include known, real activity names)
-    .in('activity_name', ["Morning Stretch", "Knitting Club",
-      "Yoga Class", "Cooking Class"]);
-
-  if (!res.error) setCaretakerActivities(res.data);
-  else {
-    console.error("Error fetching caretaker activities:", res.error);
-    setCaretakerActivities([]);
-  }
-}
-
-// Make emergency call
-const handleEmergencyPress = async () => {
-  const testNumber = "1234567890";
-  const url = `tel:${testNumber}`;
-
-  if (Platform.OS === 'web') {
-    // Web confirmation dialog
-    alert("Emergency Call");
-    const confirmed = window.confirm(`Are you sure you want to call ${testNumber}?`);
-    if (confirmed) {
-      alert(`Simulated emergency call to ${testNumber}`);
-      window.open(url);
-    }
-    return;
-  }
-  Alert.alert(
-    "Emergency Call",
-    `Are you sure you want to call ${testNumber}?`,
-    [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Call",
-        style: "destructive",
-        onPress: async () => {
-          const supported = await Linking.canOpenURL(url);
-          if (supported) {
-            Linking.openURL(url);
-          } else {
-            Alert.alert("Error", "Phone call not supported on this device.");}},},],
-          { cancelable: true });
-  };
-
-// ----------------------------------------------------------------------------------------
-
 export function SeniorLanding() {
+  const navigation = useNavigation<SeniorLandingNavigationProp>();
   const [userId, setUserId] = useState<string | null>(null);
   const [residentId, setResidentId] = useState<string | null>(null);
+  const [residentCalendarIds, setCalendarIds] = useState<string | undefined>(undefined);
+  const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
+  const [signedUpActivityIds, setSignedUpActivityIds] = useState<string[]>([]);
+  const [caretakerActivities, setCaretakerActivities] = useState<any[]>([]);
+  const [firstName, setFirstName] = useState<string>("");
+  const [todayAgenda, setTodayAgenda] = useState<any[]>([]);
+  const [selectedActivity, setSelectedActivity] = useState<any | null>(null);
+
+  const today = new Date();
+  const todayDateString = today.toISOString().split('T')[0];
 
   useEffect(() => {
     fetchSessionUserId(setUserId);
   }, []);
 
   useEffect(() => {
-    if (userId) {
-      fetchResidentId(userId, setResidentId);
-    }
+    if (userId) fetchResidentId(userId, setResidentId);
   }, [userId]);
 
-  const navigation = useNavigation<SeniorLandingNavigationProp>();
-
-  // gets today's date, which we need for determining the agenda for today
-  const today = new Date();
-  // const today = new Date('2025-04-28T09:00:00'); For testing
-  const todayDateString = today.toISOString().split('T')[0]; // "2025-04-28"
-
-  const [residentCalendarId, setCalendarId] = useState<string | undefined>(undefined);
-  const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
-  const [ActivityIds, setActivityIds] = useState<string[]>([]);
-  const [caretakerActivities, setCaretakerActivities] = useState<any[]>([]);
-  const [selectedFutureActivities, setSelectedFutureActivities] = useState<{ [key: string]: boolean }>({});
-
   useEffect(() => {
-    const fetchData = async () => {
-      if (residentId) { // Check if residentId is a valid string
-        await fetchResidentInfo(residentId, setCalendarId, setCaretakerId, setActivityIds);
-      }
-    };
-
-    fetchData();
-  }, [residentId]);
-
-  const [firstName, setFirstName] = useState<string>("");
-
-  useEffect(() => {
-    if (residentId) { // Check if residentId is valid
+    if (residentId) {
+      fetchResidentInfo(residentId, setCalendarIds, setCaretakerId);
       fetchResidentName(residentId, setFirstName);
+      fetchSignedUpActivityIds(residentId);
     }
   }, [residentId]);
 
-  // Local state to hold today's full agenda
-  const [todayAgenda, setTodayAgenda] = useState<any[]>([]);
   useEffect(() => {
-    fetchTodayAgenda(todayDateString, residentCalendarId, ActivityIds, setTodayAgenda);
-  }, [todayDateString, residentCalendarId, ActivityIds]);
+    fetchTodayAgenda(todayDateString, residentCalendarIds, signedUpActivityIds, setTodayAgenda);
+  }, [signedUpActivityIds, residentCalendarIds]);
 
   useEffect(() => {
-    if (caretaker_id) { // Check if caretakerId is valid
-      fetchCaretakerActivities(caretaker_id, setCaretakerActivities);
+    if (caretakerId) fetchCaretakerActivities(caretakerId, setCaretakerActivities);
+  }, [caretakerId]);
+
+  // This function takes today's date, the resident's calendar id, resident's activity ids;
+  //  and fetches the resident's daily agenda with events sorted by time
+  async function fetchTodayAgenda(
+    todayDateString: string,
+    calendarId: string | undefined,
+    activityIds: string[],
+    setAgenda: (a: any[]) => void
+  ) {
+    if (!calendarId) return;
+
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date();
+    end.setHours(23, 59, 59, 999);
+
+    const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.all([
+      supabase.from('medicines').select('*').gte('time', start.toISOString()).lte('time', end.toISOString()).in('resident_calendar_id', calendarId),
+      supabase.from('physical_therapies').select('*').gte('time', start.toISOString()).lte('time', end.toISOString()).in('resident_calendar_id', calendarId),
+      supabase.from('family_visits').select('*').gte('time', start.toISOString()).lte('time', end.toISOString()).in('resident_calendar_id', calendarId),
+      supabase.from('activities').select('*').gte('time', start.toISOString()).lte('time', end.toISOString()).in('id', activityIds),
+    ]);
+
+    if (medicationsRes.error || therapiesRes.error || visitsRes.error || activitiesRes.error) {
+      console.error("Agenda fetch errors:", medicationsRes.error, therapiesRes.error, visitsRes.error, activitiesRes.error);
+      return;
     }
-  }, [caretaker_id]);
 
-  // Select assigned activities and sign up (check the conficts before signing up)
-  const [selectedActivity, setSelectedActivity] = useState<any | null>(null);
+    const allEvents = [
+      ...(medicationsRes.data ?? []).map(med => ({
+        name: med.medication_name, time: new Date(med.time), location: med.location || "Resident Room", emoji: "💊"
+      })),
+      ...(therapiesRes.data ?? []).map(th => ({
+        name: th.therapy_type, time: new Date(th.time), location: th.location || "Therapy Room", emoji: "🧘"
+      })),
+      ...(visitsRes.data ?? []).map(v => ({
+        name: `Visit: ${v.relationships}`, time: new Date(v.time), location: v.location || "Lobby", emoji: "👨‍👩‍👧"
+      })),
+      ...(activitiesRes.data ?? []).map(act => ({
+        name: act.activity_name, time: new Date(act.time), location: act.location || "Common Area", emoji: "🎉"
+      })),
+    ];
+    // Sort by time
+    allEvents.sort((a, b) => a.time.getTime() - b.time.getTime());
+    // Format time
+    setAgenda(allEvents.map(event => ({
+      ...event,
+      time: event.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      rawTime: event.time,
+    })));
+  }
+
+  // This function takes caretakerId, fetch the activities of the caregiver
+  async function fetchCaretakerActivities(caretakerId: string, setCaretakerActivities: (a: any[]) => void) {
+    const res = await supabase.from('activities').select('*').eq('caretaker_id', caretakerId);
+    if (!res.error) setCaretakerActivities(res.data);
+    else console.error("Error fetching caretaker activities:", res.error);
+  }
+
+  // This function takes residentId, fetch signed up activities
+  async function fetchSignedUpActivityIds(residentId: string) {
+    const { data, error } = await supabase
+      .from('resident_activity_signups')
+      .select('activity_id')
+      .eq('resident_id', residentId);
+    if (error) {
+      console.error('Error fetching signed-up activity IDs:', error);
+      return;
+    }
+    const ids = (data ?? []).map((row) => row.activity_id);
+    setSignedUpActivityIds(ids);
+  }
+
+  // Handle emergency call when Emergency button pressed
+  const handleEmergencyPress = async () => {
+    const testNumber = "1234567890";
+    const url = `tel:${testNumber}`;
+    // Show browser confirmation dialog
+    if (Platform.OS === 'web') {
+      alert("Emergency Call");
+      const confirmed = window.confirm(`Call ${testNumber}?`);
+      if (confirmed) {
+        alert(`Simulated call to ${testNumber}`);
+        window.open(url);
+      }
+    } else {
+      // Show native (iOS or Android app) confirmation dialog
+      Alert.alert("Emergency Call", `Call ${testNumber}?`, [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Call", style: "destructive", onPress: async () => {
+            const supported = await Linking.canOpenURL(url);
+            if (supported) Linking.openURL(url);
+            else Alert.alert("Error", "Phone call not supported.");
+          }}]);}};
+
+  // Handle activity sign-up
   const handleSignup = async () => {
-    if (!selectedActivity) return;
+    if (!selectedActivity || !residentId) return;
 
-    const selectedDateTime = new Date(selectedActivity.time);
-    const selectedHour = selectedDateTime.getHours();
-    const selectedMinute = selectedDateTime.getMinutes();
-    const selectedTimeOnly = new Date(1970, 0, 1, selectedHour, selectedMinute).getTime();
-    const selectedDuration = 30 * 60 * 1000; // 30 minutes (overlap time, can be changed)
-
+    const selectedTime = new Date(selectedActivity.time);
+    // Check for time conflicts with existing events (within a 30-minute window)
     const conflict = todayAgenda.some(event => {
       if (!event.rawTime) return false;
       const eventTime = new Date(event.rawTime);
-      const eventTimeOnly = new Date(1970, 0, 1, eventTime.getHours(), eventTime.getMinutes()).getTime();
-      return Math.abs(eventTimeOnly - selectedTimeOnly) < selectedDuration;
+      return Math.abs(eventTime.getTime() - selectedTime.getTime()) < 30 * 60 * 1000;
     });
-
-    //Check conflicts (overlap within 30 minuts)
     if (conflict) {
-      const message = "This activity overlaps with another event in your schedule.";
-      Platform.OS === 'web'
-        ? alert(message)
-        : Alert.alert("Schedule Conflict", message);
-        return;
-      }
-
+      const message = "This activity overlaps with another event.";
+      Platform.OS === 'web' ? alert(message) : Alert.alert("Conflict", message);
+      return;
+    }
     const { error } = await supabase
       .from('resident_activity_signups')
-      .upsert(
-        [{ resident_id: residentId, activity_id: selectedActivity.id }],
-        { onConflict: ['resident_id', 'activity_id'] }
-      );
+      .upsert([{ resident_id: residentId, activity_id: selectedActivity.id }], {
+        onConflict: ['resident_id', 'activity_id']
+      });
 
     if (error) {
-      Platform.OS === 'web'
-        ? alert("Error. Could not sign up for activity.")
-        : Alert.alert("Error", "Could not sign up for activity.");
-    } else {
-      Platform.OS === 'web'
-        ? alert("Success! Activity added to your calendar!")
-        : Alert.alert("Success", "Activity added to your calendar!");
-        setSelectedActivity(null);
-      }
-    };
+      console.error("Signup error:", error);
+      Platform.OS === 'web' ? alert("Signup failed.") : Alert.alert("Error", "Could not sign up.");
+      return;
+    }
+
+    Platform.OS === 'web' ? alert("Success! Signed up!") : Alert.alert("Success", "Signed up!");
+    setSelectedActivity(null);
+    fetchSignedUpActivityIds(residentId);
+  };
 
   return (
     <SafeAreaView style={styles.wrapper}>
@@ -271,14 +191,11 @@ export function SeniorLanding() {
         <Image source={require("./welcomeImage.png")} style={styles.welcomeImage} />
         <Text style={styles.welcomeText}>Welcome, {firstName}!</Text>
         <View style={styles.separator} />
+
         <Text style={styles.sectionTitle1}>Today's Agenda</Text>
         <Text style={styles.dateText}>
-          {today.toLocaleDateString("en-US", { weekday: "long" })}{", "}
-          {today.toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          })}
+          {today.toLocaleDateString("en-US", { weekday: "long" })},{" "}
+          {today.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
         </Text>
 
         <View style={styles.table}>
@@ -288,78 +205,75 @@ export function SeniorLanding() {
             <Text style={styles.headerCell}>Location</Text>
           </View>
           {todayAgenda.length > 0 ? (
-            todayAgenda.map((event, index) => (
-              <View key={index} style={styles.tableRow}>
+            todayAgenda.map((event, i) => (
+              <View key={i} style={styles.tableRow}>
                 <Text style={styles.cell}>{`${event.emoji} ${event.name}`}</Text>
                 <Text style={styles.cell}>{event.time}</Text>
                 <Text style={styles.cell}>{event.location}</Text>
               </View>
             ))
           ) : (
-            // Displays if resident has no events today
             <View style={styles.noEventsRow}>
               <Text style={styles.noEventsText}>No events scheduled for today!</Text>
             </View>
           )}
         </View>
 
-        <View style={styles.buttonRow}>
-          <View style={styles.centeredCalendarWrapper}>
-            <TouchableOpacity
-              style={styles.calendarUnderTableButton}
-              onPress={() => navigation.navigate('SeniorCalendar', {
-                residentCalendarId: residentCalendarId ?? '',
-                residentActivityIds: ActivityIds,
+        <View style={{ alignItems: 'center', marginVertical: 12 }}>
+          <TouchableOpacity
+            style={styles.calendarUnderTableButton}
+            onPress={() =>
+              navigation.navigate("SeniorCalendar", {
+                residentCalendarIds: residentCalendarIds ?? "",
+                residentId,
                 todayDateString,
-              })}
-            >
-              <Text style={styles.calendarButtonText}>📅  Full Calendar</Text>
-            </TouchableOpacity>
-          </View>
+              })
+            }
+          >
+            <Text style={styles.calendarButtonText}>📅 Full Calendar</Text>
+          </TouchableOpacity>
         </View>
-
 
         <Text style={styles.sectionTitle2}>You Might Be Interested In</Text>
         <View style={styles.buttonGrid}>
           {caretakerActivities.map((activity) => (
             <TouchableOpacity
-                key={activity.id}
-                style={styles.activityButton}
-                onPress={() => setSelectedActivity(activity)}>
-                <Text style={styles.activityButtonText}>{activity.activity_name}</Text>
+              key={activity.id}
+              style={styles.activityButton}
+              onPress={() => setSelectedActivity(activity)}
+            >
+              <Text style={styles.activityButtonText}>{activity.activity_name}</Text>
             </TouchableOpacity>
-            ))}
-          </View>
+          ))}
+        </View>
       </ScrollView>
 
       {selectedActivity && (
         <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-        <Text style={styles.modalTitle}>{selectedActivity.activity_name}</Text>
-        <Text style={styles.modalText}>📝 {selectedActivity.description || "No description"}</Text>
-        <Text style={styles.modalText}>🕒 {new Date(selectedActivity.time).toLocaleString()}</Text>
-        <Text style={styles.modalText}>🏠 {selectedActivity.location || "Common Area"}</Text>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>{selectedActivity.activity_name}</Text>
+            <Text style={styles.modalText}>📝 {selectedActivity.description || "No description"}</Text>
+            <Text style={styles.modalText}>🕒 {new Date(selectedActivity.time).toLocaleString()}</Text>
+            <Text style={styles.modalText}>🏠 {selectedActivity.location || "Common Area"}</Text>
 
-        <View style={styles.modalButtonRow}>
-        <TouchableOpacity style={styles.modalButton} onPress={handleSignup}>
-          <Text style={styles.modalButtonText}>Sign Up</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.modalCancelButton} onPress={() => setSelectedActivity(null)}>
-          <Text style={styles.modalButtonText}>Cancel</Text>
-        </TouchableOpacity>
-      </View>
-      </View>
-      </View>
+            <View style={styles.modalButtonRow}>
+              <TouchableOpacity style={styles.modalButton} onPress={handleSignup}>
+                <Text style={styles.modalButtonText}>Sign Up</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.modalCancelButton} onPress={() => setSelectedActivity(null)}>
+                <Text style={styles.modalButtonText}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       )}
 
-      {/* Floating Emergency Button at bottom left */}
       <View style={styles.emergencyFloatingButton}>
-      <TouchableOpacity style={styles.emergencyButton} onPress={handleEmergencyPress}>
-        <Ionicons name="alert-circle" size={16} color="white" />
-      </TouchableOpacity>
-      <Text style={styles.emergencyLabel}>Emergency</Text>
+        <TouchableOpacity style={styles.emergencyButton} onPress={handleEmergencyPress}>
+          <Ionicons name="alert-circle" size={16} color="white" />
+        </TouchableOpacity>
+        <Text style={styles.emergencyLabel}>Emergency</Text>
       </View>
-
     </SafeAreaView>
   );
-};
+}

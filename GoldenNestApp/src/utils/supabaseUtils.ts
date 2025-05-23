@@ -26,7 +26,7 @@ export const fetchResidentId = async (
       .select('resident_id')
       .eq('user_profiles_id', user_profiles_id)
       .single();
-  
+
     if (error) {
       console.error("Error fetching resident's id:", error);
     } else if (data?.resident_id) {
@@ -44,7 +44,7 @@ export const fetchResidentName = async (
       .select('full_name')
       .eq('resident_id', resident_id)
       .single();
-  
+
     if (error) {
       console.error("Error fetching resident's name:", error);
     } else if (data?.full_name) {
@@ -57,45 +57,45 @@ export const fetchResidentName = async (
 // Note: each resident has 1 associated calendar_id and multiple activity_ids (depending on the events they signed up for)
 export const fetchResidentInfo = async (
     resident_id: string,
-    setCalendarId: (id: string) => void,
+    setCalendarIds: (id: string) => void,
     setCaretakerId: (id: string) => void,
     setActivityIds: (ids: string[]) => void,
   ) => {
-    // Fetch the resident's calendar ID (only one per resident)
+    // Fetch the resident's calendar IDs (one or more per resident)
     const residentCalendarRes = await supabase
       .from('resident_calendars')
       .select('id')
-      .eq('resident_id', resident_id)
-      .single(); // We expect only one result
-  
+      .eq('resident_id', resident_id);
+
     // Fetch the resident's caretaker ID (only one per resident)
     const residentCaretakerRes = await supabase
       .from('resident_caretaker_assignments')
       .select('caretaker_id')
       .eq('resident_id', resident_id)
       .single(); // One resident has one caretaker
-    const caretaker_id = residentCaretakerRes.data?.caretaker_id;
-  
+
     // Fetch the resident's activity IDs (multiple per resident)
     const activityIdsRes = await supabase
       .from('resident_activity_signups')
       .select('activity_id')
       .eq('resident_id', resident_id);
-  
-    // If a calendar ID exists, set it
-    if (residentCalendarRes.data) {
-      setCalendarId(residentCalendarRes.data.id); // Set single calendar ID
+
+    // If calendar IDs exist, set them
+    if (residentCalendarRes.data?.length > 0) {
+      const calendarIds = residentCalendarRes.data.map(item => item.id);
+      setCalendarIds(calendarIds);
     } else {
       console.error("No calendar found for resident:", resident_id);
+      setCalendarIds([]);
     }
-  
+
     // Set caretaker id
     if (residentCaretakerRes.data) {
       setCaretakerId(residentCaretakerRes.data.caretaker_id); // Set single caretaker ID
     } else {
       console.error("No caretaker found for resident:", resident_id);
     }
-  
+
     const activityIds = activityIdsRes.data ? activityIdsRes.data.map((activity) => activity.activity_id) : [];
     setActivityIds(activityIds); // Set multiple or empty activity IDs for all the activities they are signed up for
   }
@@ -114,7 +114,7 @@ export const fetchCaretakerId_byUserId = async (
       .select('caretaker_id')
       .eq('user_profiles_id', user_profiles_id)
       .single();
-  
+
     if (error) {
       console.error("Error fetching caretaker's id:", error);
     } else if (data?.caretaker_id) {
@@ -138,6 +138,6 @@ export const fetchCaretakerName = async(
         console.error("Error fetching caretaker's name:", error);
     } else if (data?.full_name) {
         const parts = data.full_name.split(" ");
-        setFirstName(parts[0]); 
+        setFirstName(parts[0]);
     }
 }
