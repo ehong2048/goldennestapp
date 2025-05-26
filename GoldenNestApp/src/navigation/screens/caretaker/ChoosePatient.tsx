@@ -333,6 +333,7 @@ export default function ChoosePatient() {
       {showTimePicker && (
         <DateTimePicker
           value={time}
+          //choose clock 
           mode="time"
           onChange={(event: any, selectedTime: Date | undefined) => {
             setShowTimePicker(false);
