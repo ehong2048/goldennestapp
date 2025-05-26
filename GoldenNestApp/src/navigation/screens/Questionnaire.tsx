@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -34,7 +34,7 @@ export function Questionnaire() {
     }
   }, [userId]);
 
-  const welcomeAnim = new Animated.Value(-300);
+  const welcomeAnim = useRef(new Animated.Value(-300)).current;
 
   useEffect(() => {
     Animated.timing(welcomeAnim, {
