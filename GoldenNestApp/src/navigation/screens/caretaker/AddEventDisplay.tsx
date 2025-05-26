@@ -1,19 +1,95 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, TextInput, ScrollView, Alert, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, Text, TextInput, ScrollView, Alert, TouchableOpacity, Modal } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../../../../config/supabaseClient';
+import { fetchSessionUserId, fetchCaretakerId_byUserId, fetchCaretakerName } from '../../../utils/supabaseUtils';
+import { simpleLLMCall } from '../../../utils/llmUtils';
+
+const sliderQuestions = [
+    "Do you enjoy group social events?",
+    "Do you like being outside?",
+    "When do you have the most energy?",
+    "Do you like creative events?",
+    "Do you prefer physical movement?",
+    "How comfortable are you with guests (e.g., family or volunteers) at events?",
+];
+
+type Activity = {
+    name: string;
+    description: string;
+};
+
+// Aggregate Resident Questionnaire Responses to feed into AI model for personalized event recommendations
+export async function fetchAggregatedResidentPreferences(
+    setAveragedPreferences: (preferences: Record<string, number>) => void
+) {
+    const { data: assignmentData, error: assignmentError } = await supabase
+        .from('residents')
+        .select('questionnare_responses')
+        .not('questionnare_responses', 'is', null);
+
+    if (assignmentError || !assignmentData) {
+        console.error("Error fetching questionnaire responses:", assignmentError);
+        setAveragedPreferences({});
+        return;
+    }
+
+    const responseArrays = assignmentData
+        .map(entry => entry.questionnare_responses)
+        .filter(arr => Array.isArray(arr) && arr.length === sliderQuestions.length);
+
+    if (responseArrays.length === 0) {
+        console.warn("No valid questionnaire responses found.");
+        setAveragedPreferences({});
+        return;
+    }
+
+    const numResponses = responseArrays.length;
+    const summedResponses = Array(sliderQuestions.length).fill(0);
+
+    for (const response of responseArrays) {
+        response.forEach((val: number, index: number) => {
+            summedResponses[index] += val;
+        });
+    }
+
+    const averagedResponses: Record<string, number> = {};
+    summedResponses.forEach((sum, index) => {
+        averagedResponses[sliderQuestions[index]] = parseFloat((sum / numResponses).toFixed(2));
+    });
+
+    console.log(averagedResponses)
+    setAveragedPreferences(averagedResponses);
+}
+
 
 export function AddEventDisplay() {
     // States for form inputs and events
     const [title, setTitle] = useState('');
     const [location, setLoc] = useState('');
+    const [description, setDescription] = useState('');
     const [date, setDate] = useState(new Date()); // Default to current date
     const [time, setTime] = useState(new Date()); // Default to current time
     const [events, setEvents] = useState<{ title: string; date: string; time: string; loc: string }[]>([]);
     const [selectedDate, setSelectedDate] = useState(''); // Track selected date on calendar
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [averagedPreferences, setAveragedPreferences] = useState<Record<string, number>>({});
+
+    // Fetch Caretaker ID
+    const [userId, setUserId] = useState<string | null>(null);
+    const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
+
+    useEffect(() => {
+        fetchSessionUserId(setUserId);
+    }, []);
+
+    useEffect(() => {
+        if (userId) {
+            fetchCaretakerId_byUserId(userId, setCaretakerId);
+        }
+    }, [userId]);
 
     // Format Time: Ex) 4:40 PM
     const formatTime = (time: Date) => {
@@ -31,45 +107,65 @@ export function AddEventDisplay() {
         setError(null);
 
         try {
-            const nowIso = new Date().toISOString();
+            const now = new Date();
 
-            // Query Supabase for activities
+            // Convert now to PST
+            const pstOffset = 8 * 60; // PST is UTC-8, adjust for DST if needed
+            const utcOffsetMinutes = now.getTimezoneOffset(); // e.g., 420 for PDT (UTC-7)
+            const pstNow = new Date(now.getTime() - (utcOffsetMinutes - pstOffset) * 60000);
+
+            // Start of today in PST
+            const pstStart = new Date(pstNow);
+            pstStart.setHours(0, 0, 0, 0);
+
+            // End of today in PST
+            const pstEnd = new Date(pstNow);
+            pstEnd.setHours(23, 59, 59, 999);
+
+            // Convert PST range to UTC (for querying UTC timestamps)
+            const startUtc = new Date(pstStart.getTime() + (utcOffsetMinutes * 60000));
+            const endUtc = new Date(pstEnd.getTime() + (utcOffsetMinutes * 60000));
+
+            // Query Supabase using UTC ISO strings
             const { data, error } = await supabase
                 .from('activities')
                 .select('id, activity_name, time, location')
-                .eq('caretaker_id', '8d31e080-6afc-4512-8c26-b640fc0e7d3c')
-                .gte('time', nowIso) // Only fetch future events
+                .eq('caretaker_id', caretakerId)
+                .gte('time', startUtc.toISOString())
+                .lte('time', endUtc.toISOString())
                 .order('time', { ascending: true });
 
             if (error) throw error;
 
             if (data) {
-                // Format the events data for our UI
                 const formattedEvents = data.map(item => {
                     const eventDate = new Date(item.time);
                     return {
                         id: item.id,
                         title: item.activity_name,
-                        date: eventDate.toISOString().split('T')[0], // YYYY-MM-DD format
-                        time: formatTime(eventDate),
+                        date: eventDate.toLocaleDateString('en-CA'),
+                        time: formatTime(eventDate), // keeps 12hr format with AM/PM
                         loc: item.location || 'Common Area'
                     };
                 });
 
-                // Update state with fetched events
                 setEvents(formattedEvents);
             }
         } catch (err) {
+            console.log(caretakerId)
             console.error("Error fetching events:", err);
             setError("Failed to load events. Please try again later.");
         } finally {
             setIsLoading(false);
         }
     };
-    
+
+
     // Set up initial data fetch and real-time subscription
     useEffect(() => {
-        // Fetch events when component mounts
+        if (!caretakerId) return; // Wait until caretakerId is available
+
+        // Fetch events when caretakerId is available
         fetchEvents();
 
         // Set up real-time subscription for database changes
@@ -78,29 +174,31 @@ export function AddEventDisplay() {
             .on(
                 'postgres_changes',
                 {
-                    event: '*', // Listen for all events (insert, update, delete)
+                    event: '*',
                     schema: 'public',
                     table: 'activities',
-                    filter: `caretaker_id=eq.8d31e080-6afc-4512-8c26-b640fc0e7d3c`
+                    filter: `caretaker_id=eq.${caretakerId}`,
                 },
                 (payload) => {
                     console.log('Change received!', payload);
-                    fetchEvents(); // Refresh events when database changes
+                    fetchEvents(); // Refresh events on change
                 }
             )
             .subscribe();
 
-        // Clean up subscription when component unmounts
+        // Cleanup on unmount or caretakerId change
         return () => {
-            subscription.unsubscribe();
+            supabase.removeChannel(subscription);
         };
-    }, []);
+    }, [caretakerId]); // Run this effect only when caretakerId is available
+
 
     // Handle event submission
     const handleAddEvent = async () => {
         if (title && date && time && location) {
+            console.log(date)
             const isoDate = date.toISOString().split('T')[0]; // e.g., 2025-05-02
-
+            console.log(isoDate)
             // Combine date and time into one Date object
             const combinedDateTime = new Date(
                 date.getFullYear(),
@@ -111,13 +209,14 @@ export function AddEventDisplay() {
             );
 
             const isoDateTime = combinedDateTime.toISOString(); // Full ISO string with date + time
-
+            console.log(isoDateTime)
             const { data, error } = await supabase.from('activities').insert([
                 {
                     activity_name: title,
-                    time: isoDateTime, // now includes both date and time
+                    time: isoDateTime,
                     location: location || 'Common Area',
-                    caretaker_id: '8d31e080-6afc-4512-8c26-b640fc0e7d3c'
+                    description: description?.trim() || null,  // Accept null if empty
+                    caretaker_id: caretakerId
                 }
             ]);
 
@@ -129,7 +228,9 @@ export function AddEventDisplay() {
                 // Reset form
                 setTitle('');
                 setLoc('');
+                setDescription('');
                 // Keep the current date selection active
+                Alert.alert("Success", "Event added successfully!");
             }
         } else {
             Alert.alert("Missing information", "Please fill in all fields");
@@ -143,12 +244,12 @@ export function AddEventDisplay() {
                 .from('activities')
                 .delete()
                 .eq('id', id);
-                
+
             if (error) {
                 Alert.alert('Error deleting event', error.message);
                 return;
             }
-            
+
             // Update events list after deletion
             setEvents(events.filter((event: any) => event.id !== id));
         } catch (err) {
@@ -185,10 +286,157 @@ export function AddEventDisplay() {
         }
     };
 
+    // ****** LLM Component Handler ********* //
+    useEffect(() => {
+        fetchAggregatedResidentPreferences(setAveragedPreferences);
+    }, []);
+
+    const [loading, setLoading] = useState(false);
+    const [activities, setActivities] = useState<Activity[]>([]);
+
+    const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
+    const [showModal, setShowModal] = useState(false);
+
+    // Add more variation in LLM response
+    const exampleSets = [
+    `Examples:
+    - "Gardening Club: Residents plant herbs in raised beds."
+    - "Trivia Night: A fun quiz evening with snacks and prizes."`,
+
+    `Examples:
+    - "Karaoke Hour: Residents sing along to classics."
+    - "Scenic Bus Ride: A drive through nearby countryside."`
+    ];
+
+
+    const handleAISuggestions = async () => {
+        setLoading(true);
+        // Turn averaged preferences into readable bullet points
+        const formattedPrefs = Object.entries(averagedPreferences)
+            .map(([question, value]) => `- ${question}: ${value}/5`)
+            .join('\n');
+        
+        const randomExample = exampleSets[Math.floor(Math.random() * exampleSets.length)];
+
+
+        const prompt = `
+        You are an assistant that generates 3 to 4 engaging and specific (for example
+        "Pottery Class" instead of "Art class") activity ideas for elderly residents in assisted living.
+        The activity should be appropriate for a nursing home environment. Make them fun and engaging.
+
+        Each activity should be output in the format: "Activity Name: Concise Description"
+        Each activity name should be clear on what activity is.
+
+        ${randomExample}
+
+        Base your suggestions on the provided resident preference scores where 0 (low) and 1 (high).
+        Respond ONLY with a JSON array of strings in this format. Do not include any explanation or extra text.
+        `;
+
+        const userMessage = `
+        Suggest activities for a group of residents aged 60–80.
+
+        Resident Preferences:
+        ${formattedPrefs}
+        `;
+
+        try {
+            const response = await simpleLLMCall(prompt, userMessage, "mistralai/Mixtral-8x7B-Instruct-v0.1", 256, 0.7);
+            const parsed = response ? JSON.parse(response) : [];
+
+            if (Array.isArray(parsed)) {
+                console.log(response);
+
+                const structuredActivities: Activity[] = parsed.map((item: string) => {
+                    const [name, ...descParts] = item.split(':');
+                    return {
+                        name: name?.trim() || 'Unnamed Activity',
+                        description: descParts.join(':').trim() || 'No description provided.'
+                    };
+                });
+
+                setActivities(structuredActivities);
+            } else {
+                console.warn("LLM response was not a valid array.");
+                setActivities([]);
+            }
+        } catch (err) {
+            console.error("Failed to parse activities:", err);
+            setActivities([]);
+        }
+
+        setLoading(false);
+    };
+
+    const handleActivityPress = (activity: Activity) => {
+        setSelectedActivity(activity);
+        setShowModal(true);
+    };
+
+    const confirmAutoFill = () => {
+        if (selectedActivity) {
+            setTitle(selectedActivity.name);
+            setDescription(selectedActivity.description);
+        }
+        setShowModal(false);
+    };
+
     return (
         <ScrollView contentContainerStyle={styles.container}>
             {/* Header */}
             <Text style={styles.title}>Add Community-wide Event</Text>
+
+            {/* Button to Generate AI Recommendations */}
+            <TouchableOpacity style={styles.AIButton} activeOpacity={0.8} onPress={handleAISuggestions}>
+                <Text style={styles.addButtonText}>✨ Get Event Suggestions ✨</Text>
+                <Text style={styles.buttonSubText}>Click for Resident Tailored Events</Text>
+            </TouchableOpacity>
+
+            {activities.map((activity, index) => (
+                <TouchableOpacity
+                    key={index}
+                    style={
+                        [styles.activityButton,
+                        index === activities.length - 1 && { marginBottom: 20 }]
+                    }
+                    onPress={() => handleActivityPress(activity)}
+                >
+                    <Text style={styles.activityButtonText}>
+                        <Text style={{ fontWeight: 'bold' }}>{activity.name}</Text>: {activity.description}
+                    </Text>
+                </TouchableOpacity>
+            ))}
+
+            {/* Modal to Confirm Auto-fill */}
+            <Modal
+                animationType="fade"
+                transparent={true}
+                visible={showModal}
+                onRequestClose={() => setShowModal(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContainer}>
+                        <Text style={styles.modalText}>
+                            Auto-fill Event Title and Description with "{selectedActivity?.name}"?
+                        </Text>
+                        <View style={styles.modalButtons}>
+                            <TouchableOpacity
+                                style={styles.modalButton}
+                                onPress={confirmAutoFill}
+                            >
+                                <Text style={styles.modalButtonText}>Yes</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.modalButton}
+                                onPress={() => setShowModal(false)}
+                            >
+                                <Text style={styles.modalButtonText}>No</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
 
             {/* Form to Add Event */}
             <View style={styles.form}>
@@ -196,6 +444,14 @@ export function AddEventDisplay() {
                     placeholder="Event Title"
                     value={title}
                     onChangeText={setTitle}
+                    style={styles.input}
+                    placeholderTextColor="#aaa"
+                />
+
+                <TextInput
+                    placeholder="Description"
+                    value={description}
+                    onChangeText={setDescription}
                     style={styles.input}
                     placeholderTextColor="#aaa"
                 />
@@ -251,7 +507,7 @@ export function AddEventDisplay() {
                     arrowColor: '#ebc034',
                 }}
             />
-            
+
             {/* Event List Section */}
             <Text style={styles.sectionTitle}>
                 {selectedDate ? `Events for ${selectedDate}` : 'Select a date to see events'}
@@ -264,8 +520,8 @@ export function AddEventDisplay() {
             {error && (
                 <View style={styles.errorContainer}>
                     <Text style={styles.errorText}>{error}</Text>
-                    <TouchableOpacity 
-                        style={styles.retryButton} 
+                    <TouchableOpacity
+                        style={styles.retryButton}
                         onPress={fetchEvents}
                     >
                         <Text style={styles.retryButtonText}>Retry</Text>
@@ -419,4 +675,67 @@ const styles = StyleSheet.create({
         color: 'white',
         fontWeight: '600',
     },
+    AIButton: {
+        backgroundColor: '#21B6A8',
+        paddingVertical: 12,
+        paddingHorizontal: 24,
+        borderRadius: 20,
+        marginTop: 10,
+        marginBottom: 20,
+        height: 100,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    buttonSubText: {
+        color: 'white',
+        margin: 10
+    },
+    space: {
+        margin: 20,
+    },
+    activityButton: {
+        backgroundColor: '#f0f0f0',
+        padding: 10,
+        borderRadius: 6,
+        marginVertical: 5,
+        marginHorizontal: 10,
+    },
+    activityButtonText: {
+        fontSize: 16,
+        color: '#333',
+    },
+    modalOverlay: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.5)'
+    },
+    modalContainer: {
+        backgroundColor: '#fff',
+        padding: 20,
+        borderRadius: 10,
+        alignItems: 'center',
+        width: '80%',
+    },
+    modalText: {
+        fontSize: 16,
+        marginBottom: 20,
+        textAlign: 'center',
+    },
+    modalButtons: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        width: '100%',
+    },
+    modalButton: {
+        flex: 1,
+        marginHorizontal: 10,
+        padding: 10,
+        backgroundColor: '#21B6A8',
+        borderRadius: 5,
+    },
+    modalButtonText: {
+        color: '#fff',
+        textAlign: 'center',
+    }
 });
