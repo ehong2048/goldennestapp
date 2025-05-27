@@ -65,9 +65,9 @@ export async function fetchAggregatedResidentPreferences(
 
 
 export function AddEventDisplay() {
+    // States for form inputs and events
     const [title, setTitle] = useState('');
     const [location, setLoc] = useState('');
-<<<<<<< Updated upstream
     const [description, setDescription] = useState('');
     const [date, setDate] = useState(new Date()); // Default to current date
     const [time, setTime] = useState(new Date()); // Default to current time
@@ -92,24 +92,6 @@ export function AddEventDisplay() {
     }, [userId]);
 
     // Format Time: Ex) 4:40 PM
-=======
-    const [date, setDate] = useState(new Date()); 
-    const [time, setTime] = useState(new Date()); 
-    const [events, setEvents] = useState<{ title: string; date: string; time: string; loc: string }[]>([]);
-    const [showDatePicker, setShowDatePicker] = useState(false); 
-    const [showTimePicker, setShowTimePicker] = useState(false); 
-
-    const formatDate = (date: Date) => {
-        const options: Intl.DateTimeFormatOptions = {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-        };
-        return new Intl.DateTimeFormat('en-US', options).format(date);
-    };
-
->>>>>>> Stashed changes
     const formatTime = (time: Date) => {
         const options: Intl.DateTimeFormatOptions = {
             hour: 'numeric',
@@ -118,7 +100,6 @@ export function AddEventDisplay() {
         };
         return new Intl.DateTimeFormat('en-US', options).format(time);
     };
-<<<<<<< Updated upstream
 
     // Function to fetch events from Supabase database
     const fetchEvents = async () => {
@@ -219,13 +200,6 @@ export function AddEventDisplay() {
             const isoDate = date.toISOString().split('T')[0]; // e.g., 2025-05-02
             console.log(isoDate)
             // Combine date and time into one Date object
-=======
-    const handleAddEvent = async () => {
-        if (title && date && time && location) {
-            const isoDate = date.toISOString().split('T')[0]; 
-            const isoTime = time.toISOString(); 
-
->>>>>>> Stashed changes
             const combinedDateTime = new Date(
                 date.getFullYear(),
                 date.getMonth(),
@@ -234,22 +208,12 @@ export function AddEventDisplay() {
                 time.getMinutes()
             );
 
-<<<<<<< Updated upstream
             const isoDateTime = combinedDateTime.toISOString(); // Full ISO string with date + time
             console.log(isoDateTime)
             const { data, error } = await supabase.from('activities').insert([
                 {
                     activity_name: title,
                     time: isoDateTime,
-=======
-            const isoDateTime = combinedDateTime.toISOString(); 
-            console.log("Date:", isoDateTime);
-
-            const { data, error } = await supabase.from('activities').insert([
-                {
-                    activity_name: title,
-                    time: isoDateTime, 
->>>>>>> Stashed changes
                     location: location || 'Common Area',
                     description: description?.trim() || null,  // Accept null if empty
                     caretaker_id: caretakerId
@@ -294,7 +258,6 @@ export function AddEventDisplay() {
         }
     };
 
-<<<<<<< Updated upstream
     // Generate marked dates for the calendar
     const markedDates = events.reduce((acc, event) => {
         acc[event.date] = {
@@ -308,28 +271,18 @@ export function AddEventDisplay() {
     const eventsForSelectedDate = selectedDate
         ? events.filter((event) => event.date === selectedDate)
         : [];
-=======
-    const generateMarkedDates = () => {
-        const markedDates: { [key: string]: { marked: boolean; dotColor: string } } = {};
-        events.forEach((event: { date: string | number; }) => {
-            markedDates[event.date] = {
-                marked: true,
-                dotColor: 'red', 
-            };
-        });
-        return markedDates;
-    };
->>>>>>> Stashed changes
 
+    // Handle date picker change
     const handleDateChange = (event: any, selectedDate: Date | undefined) => {
         if (selectedDate) {
-            setDate(selectedDate); 
+            setDate(selectedDate); // Update the date state
         }
     };
 
+    // Handle time picker change
     const handleTimeChange = (event: any, selectedTime: Date | undefined) => {
         if (selectedTime) {
-            setTime(selectedTime); 
+            setTime(selectedTime); // Update the time state
         }
     };
 
@@ -541,7 +494,6 @@ export function AddEventDisplay() {
 
             {/* Calendar Section */}
             <Calendar
-<<<<<<< Updated upstream
                 onDayPress={day => setSelectedDate(day.dateString)}
                 markedDates={{
                     ...markedDates,
@@ -554,16 +506,6 @@ export function AddEventDisplay() {
                     dotColor: '#ebc034',
                     arrowColor: '#ebc034',
                 }}
-=======
-                current={date.toISOString().split('T')[0]} 
-                minDate={'2022-05-10'}
-                onDayPress={(day) => {
-                    console.log('selected day', day);
-                    setDate(new Date(day.dateString)); 
-                }}
-                monthFormat={'yyyy MM'}
-                markedDates={generateMarkedDates()} 
->>>>>>> Stashed changes
             />
 
             {/* Event List Section */}
@@ -614,22 +556,8 @@ const styles = StyleSheet.create({
         padding: 20,
         backgroundColor: '#fff',
     },
-<<<<<<< Updated upstream
     title: {
         fontSize: 24,
-=======
-    banner: {
-        backgroundColor: '#ebc034', 
-        paddingVertical: 20,
-        alignItems: 'center',
-        borderBottomLeftRadius: 30,
-        borderBottomRightRadius: 30,
-        marginBottom: 20,
-    },
-    bannerText: {
-        color: 'white',
-        fontSize: 18,
->>>>>>> Stashed changes
         fontWeight: 'bold',
         marginBottom: 20,
         textAlign: 'center',
@@ -706,7 +634,6 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: 'bold',
     },
-<<<<<<< Updated upstream
     deleteButton: {
         fontSize: 24,
         color: '#ff6b6b',
@@ -716,14 +643,6 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: '#666',
         marginBottom: 5,
-=======
-    bottomSpacing: {
-        height: 50, 
-    },
-    formTime: {
-        flexDirection: 'row',
-        gap: 10, 
->>>>>>> Stashed changes
     },
     eventTime: {
         fontSize: 14,

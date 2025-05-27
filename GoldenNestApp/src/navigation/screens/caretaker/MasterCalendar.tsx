@@ -7,6 +7,7 @@ export default function MasterCalendar() {
   const [events, setEvents] = useState<any[]>([]);
   const [selectedDate, setSelectedDate] = useState('');
 
+  // Fetch events from Supabase on mount
   useEffect(() => {
     const fetchEvents = async () => {
       const { data, error } = await supabase
@@ -21,6 +22,7 @@ export default function MasterCalendar() {
     fetchEvents();
   }, []);
 
+  // Mark dates with events
   const markedDates = events.reduce((acc, event) => {
     acc[event.date] = {
       marked: true,
@@ -30,10 +32,12 @@ export default function MasterCalendar() {
     return acc;
   }, {} as Record<string, any>);
 
+  // Filter events for the selected date
   const eventsForSelectedDate = selectedDate
     ? events.filter((event) => event.date === selectedDate)
     : [];
 
+  // Remove event from Supabase and update local state
   const handleDeleteEvent = async (id: string) => {
     const { error } = await supabase
       .from('resident_calendars')
