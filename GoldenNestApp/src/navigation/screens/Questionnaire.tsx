@@ -14,19 +14,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../App';
-import { fetchSessionUserId, fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../utils/supabaseUtils';
+import { fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../utils/supabaseUtils';
+import { useAuth } from '../../context/AuthContext';
 
 type QuestionnaireNavigationProp = StackNavigationProp<RootStackParamList, 'Questionnaire'>;
 
 export function Questionnaire() {
+  const { user } = useAuth();
+  const userId = user?.id; 
+
   const navigation = useNavigation<QuestionnaireNavigationProp>();
   const [sliderValues, setSliderValues] = useState([0.5, 0.5, 0.5, 0.5, 0.5, 0.5]); // multiple slider values
-  const [userId, setUserId] = useState<string | null>(null);
   const [residentId, setResidentId] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchSessionUserId(setUserId);
-  }, []);
 
   useEffect(() => {
     if (userId) {
