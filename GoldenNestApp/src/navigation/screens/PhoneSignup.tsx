@@ -18,12 +18,12 @@ import { RootStackParamList } from '../../App';
 import { supabase } from '../../../config/supabaseClient'
 import { useAuth } from '../../context/AuthContext';
 
-type SignupNavigationProp = StackNavigationProp<RootStackParamList, 'Signup'>;
+type PhoneSignupNavigationProp = StackNavigationProp<RootStackParamList, 'PhoneSignup'>;
 
 type UserType = 'caretaker' | 'senior' | null;
 
-export function Signup() {
-  const navigation = useNavigation<SignupNavigationProp>();
+export function PhoneSignup() {
+  const navigation = useNavigation<PhoneSignupNavigationProp>();
 
   // Note: since user is going through signup flow, they are not on the user_profiles table yet
   // Thus, they don't have a userType, so they need to select a userType button
@@ -66,18 +66,33 @@ export function Signup() {
       Alert.alert('Profile Creation Failed', profileError.message);
     }
 
-    // TODO: Also need to insert a calendar assignment and possibly a caretaker for each resident
     if (userType == 'senior') {
       // Insert resident data into the 'residents' table
-      const { error: residentError } = await supabase
+      console.log("Starting to insert into residents table...")
+      const { data: insertedResident, error: residentError } = await supabase
       .from('residents')
       .insert({
         full_name: firstName + ' ' + lastName,
         user_profiles_id: userId
-      });
+      })
+      .select('resident_id')
+      .single();
+
       if (residentError) {
         Alert.alert('Resident Creation Failed', residentError.message);
       }
+
+      // Insert into resident_calendars table so the resident has an associated calendar
+      const { error: calendarError } = await supabase
+      .from('resident_calendars')
+      .insert({
+          resident_id: insertedResident?.resident_id
+      });
+
+      if (calendarError) {
+          Alert.alert('Calendar Creation Failed', calendarError.message);
+      }
+    
       navigation.navigate('Questionnaire');
 
     } else if (userType == 'caretaker') {
@@ -103,9 +118,6 @@ export function Signup() {
       >
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.inner}>
-            <View style={styles.logoContainer}>
-              <Text style={styles.appName}>GoldenNest</Text>
-            </View>
             
             <Text style={styles.headerText}>Create Account</Text>
             <Text style={styles.subtitle}>Please fill in your information</Text>
@@ -182,7 +194,7 @@ export function Signup() {
               <Text style={styles.loginText}>Already have an account? </Text>
               <View style={styles.loginLinkContainer}>
                 <Button title="Log In"
-                    onPress={() => navigation.navigate('AuthScreen')}
+                    onPress={() => navigation.navigate('PhoneAuthScreen')}
                   />
               </View>
             </View>
