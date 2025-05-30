@@ -5,6 +5,7 @@ import { sendOTP, verifyOTP } from '../../../config/supabaseClient';
 import { Input } from '@rneui/themed'
 import { supabase } from '../../../config/supabaseClient'
 import { Image } from 'react-native';
+import DropDownPicker from 'react-native-dropdown-picker';
 
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
@@ -165,33 +166,52 @@ type AuthScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Caretak
 
 export default function AuthScreen() {
   const navigation = useNavigation<AuthScreenNavigationProp>();
-  
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
+
   const [loading, setLoading] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
+
+  // Handles phone number to send OTP
+  const [phoneLocal, setPhoneLocal] = useState('');
+  const [open, setOpen] = useState(false);
+  const [countryCode, setCountryCode] = useState('+1');
+  const [items, setItems] = useState([
+    { label: '🇦🇺 +61 (Australia)', value: '+61' },
+    { label: '🇧🇷 +55 (Brazil)', value: '+55' },
+    { label: '🇨🇳 +86 (China)', value: '+86' },
+    { label: '🇫🇷 +33 (France)', value: '+33' },
+    { label: '🇩🇪 +49 (Germany)', value: '+49' },
+    { label: '🇮🇳 +91 (India)', value: '+91' },
+    { label: '🇯🇵 +81 (Japan)', value: '+81' },
+    { label: '🇰🇷 +82 (South Korea)', value: '+82' },
+    { label: '🇬🇧 +44 (UK)', value: '+44' },
+    { label: '🇺🇸 +1 (USA)', value: '+1' },
+  ]);
+  const fullPhone = `${countryCode}${phoneLocal}`;
+
+  // Handles OTP code for verification
   const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
 
   const handleSendOtp = () => {
-    if (phone) {
+    if (phoneLocal) {
       setLoading(true);
-      sendOTP(phone);
+      sendOTP(fullPhone);
       setOtpSent(true);
       setLoading(false);
     }
   };
 
   const handleResendOtp = () => {
-    if (phone) {
+    if (phoneLocal) {
       setLoading(true);
-      sendOTP(phone);
+      sendOTP(fullPhone);
       setLoading(false);
     }
   };
 
   const handleVerifyOtp = async () => {
     setLoading(true);
-    const data = await verifyOTP(phone, otp);
+    const data = await verifyOTP(fullPhone, otp);
     setLoggedIn(true);
 
     const user = data?.user;
@@ -227,18 +247,30 @@ export default function AuthScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.keyboardAvoid}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.inner}>
             <Image source={require("./GoldenNest_logo.png")} style={styles.appLogo} />
             <Text style={styles.headerText}>Welcome to Golden Nest!</Text>
+
             {!otpSent && (
               <>
+                <DropDownPicker
+                  open={open}
+                  value={countryCode}
+                  items={items}
+                  setOpen={setOpen}
+                  setValue={setCountryCode}
+                  setItems={setItems}
+                  placeholder="Select Country Code"
+                  zIndex={3000}
+                  zIndexInverse={1000}
+                  style={styles.dropdown}
+                />
                 <Input
                   label="Phone Number"
-                  leftIcon={{ type: 'font-awesome', name: 'envelope' }}
-                  onChangeText={setPhone}
-                  value={phone}
-                  placeholder="+16501231234"
+                  leftIcon={{ type: 'font-awesome', name: 'phone' }}
+                  onChangeText={setPhoneLocal}
+                  value={phoneLocal}
+                  placeholder="e.g. 6501231234"
                   keyboardType="phone-pad"
                 />
                 <TouchableOpacity style={styles.sendOtpButton} onPress={handleSendOtp} disabled={loading}>
@@ -249,13 +281,14 @@ export default function AuthScreen() {
 
             {otpSent && !loggedIn && (
               <>
-                <Input
+               <Input
                   label="OTP"
                   placeholder="Enter OTP"
                   value={otp}
                   onChangeText={setOtp}
                   keyboardType="number-pad"
                 />
+
                 <TouchableOpacity style={styles.sendOtpButton} onPress={handleVerifyOtp} disabled={loading}>
                   <Text style={styles.sendOtpButtonText}>{loading ? 'Verifying...' : 'Verify OTP'}</Text>
                 </TouchableOpacity>
@@ -265,7 +298,6 @@ export default function AuthScreen() {
               </>
             )}
           </View>
-        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -287,6 +319,7 @@ const styles = StyleSheet.create({
     padding: 24,
     marginTop: -80,
     justifyContent: 'center',
+    zIndex: 10,
   },
   headerText: {
     fontSize: 28,
@@ -295,11 +328,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 30,
     fontFamily: 'Arial Rounded MT Bold',
-  },
-  verticallySpaced: {
-    paddingTop: 4,
-    paddingBottom: 4,
-    alignSelf: 'stretch',
   },
   sendOtpButton: {
     backgroundColor: '#21B6A8',
@@ -314,10 +342,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   appLogo: {
-  width: 300,
-  height: 300,
-  alignSelf: 'center',
-  marginBottom: -50,
-  resizeMode: 'contain',
+    width: 300,
+    height: 300,
+    alignSelf: 'center',
+    marginBottom: -50,
+    resizeMode: 'contain',
+  },
+  dropdown: {
+    marginBottom: 10,
+    zIndex: 3000,
   },
 });
