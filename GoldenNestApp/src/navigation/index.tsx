@@ -7,7 +7,8 @@ import { AddEventDisplay } from './screens/caretaker/AddEventDisplay';
 import { SeniorLanding } from './screens/senior/SeniorLanding';
 import  SeniorCalendar  from './screens/senior/SeniorCalendar';
 // import { Login } from './screens/Login';
-import { Signup } from './screens/Signup';
+import { PhoneSignup } from './screens/PhoneSignup';
+import { EmailSignup } from './screens/EmailSignup';
 import { Questionnaire } from './screens/Questionnaire';
 import { CaretakerLanding } from './screens/caretaker/CaretakerLandingPage';
 import  MasterCalendar  from './screens/caretaker/MasterCalendar';
@@ -16,7 +17,8 @@ import  ChoosePatient  from './screens/caretaker/ChoosePatient';
 import React, { useState } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { NavigationContainer } from '@react-navigation/native';
-import AuthScreen from './screens/AuthScreen';
+import PhoneAuthScreen from './screens/PhoneAuthScreen';
+import EmailAuthScreen from './screens/EmailAuthScreen';
 // import { Home } from './screens/Home';
 import { Session } from '@supabase/supabase-js';
 import { RootStackParamList } from '../App';
@@ -35,21 +37,31 @@ export function Navigation() {
     ? userType === 'caretaker'
       ? 'CaretakerLanding'
       : 'SeniorLanding'
-    : 'AuthScreen';
+    : 'PhoneAuthScreen';
 
     return (
       <NavigationContainer>
         <Stack.Navigator initialRouteName={initialRoute}>
 
-          {/* Authentication Screens */}
+        {/* Authentication Screens */}
         <Stack.Screen 
-          name="AuthScreen" 
-          component={AuthScreen} 
+          name="PhoneAuthScreen" 
+          component={PhoneAuthScreen} 
           options={{ headerShown: false }} 
         />
         <Stack.Screen 
-          name="Signup" 
-          component={Signup} 
+          name="EmailAuthScreen" 
+          component={EmailAuthScreen} 
+          options={{ headerShown: false }} 
+        />
+        <Stack.Screen 
+          name="PhoneSignup" 
+          component={PhoneSignup} 
+          options={{ headerShown: false }} 
+        />
+        <Stack.Screen 
+          name="EmailSignup" 
+          component={EmailSignup} 
           options={{ headerShown: false }} 
         />
         <Stack.Screen 

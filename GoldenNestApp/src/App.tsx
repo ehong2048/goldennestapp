@@ -2,10 +2,13 @@
 import { Navigation } from './navigation';
 import { CalendarProvider } from './context/CalendarContext';
 import { AuthProvider } from './context/AuthContext';
+import 'react-native-url-polyfill/auto';
 
 export type RootStackParamList = {
-  AuthScreen: undefined;
-  Signup: undefined;
+  PhoneAuthScreen: undefined;
+  EmailAuthScreen: undefined;
+  PhoneSignup: undefined;
+  EmailSignup: undefined;
   Questionnaire: undefined;
   SeniorLanding: undefined;
   CaretakerLanding: undefined;

@@ -123,7 +123,7 @@ export default function AuthScreen() {
                   keyboardType="phone-pad"
                 />
                 <TouchableOpacity style={styles.sendOtpButton} onPress={handleSendOtp} disabled={loading}>
-                  <Text style={styles.sendOtpButtonText}>{loading ? 'Sending...' : 'Send OTP'}</Text>
+                  <Text style={styles.sendOtpButtonText}>{loading ? 'Sending...' : 'Send Code'}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -140,18 +140,18 @@ export default function AuthScreen() {
             {otpSent && !loggedIn && (
               <>
                <Input
-                  label="OTP"
-                  placeholder="Enter OTP"
+                  label="Enter 4-Digit Code"
+                  placeholder="1234"
                   value={otp}
                   onChangeText={setOtp}
                   keyboardType="number-pad"
                 />
 
                 <TouchableOpacity style={styles.sendOtpButton} onPress={handleVerifyOtp} disabled={loading}>
-                  <Text style={styles.sendOtpButtonText}>{loading ? 'Verifying...' : 'Verify OTP'}</Text>
+                  <Text style={styles.sendOtpButtonText}>{loading ? 'Verifying...' : 'Verify Code'}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.sendOtpButton} onPress={handleResendOtp} disabled={loading}>
-                  <Text style={styles.sendOtpButtonText}>Resend OTP</Text>
+                  <Text style={styles.sendOtpButtonText}>Resend Code</Text>
                 </TouchableOpacity>
               </>
             )}
