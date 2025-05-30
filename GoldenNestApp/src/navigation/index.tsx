@@ -20,13 +20,16 @@ import AuthScreen from './screens/AuthScreen';
 // import { Home } from './screens/Home';
 import { Session } from '@supabase/supabase-js';
 import { RootStackParamList } from '../App';
+import { useAuth } from '../context/AuthContext';
 
 
 // Note from Emma: Updated navigator to be session-based, since now it depends on user login
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 
-export function Navigation({ session, userType }: { session: Session | null, userType: string | null }) {
+export function Navigation() {
+  const { session, user, userType } = useAuth();
+
   // if already in session, navigate to corresponding landing page. Otherwise, navigate to authentications screen to login.
   const initialRoute = session
     ? userType === 'caretaker'

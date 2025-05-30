@@ -8,7 +8,8 @@ import { useNavigation } from '@react-navigation/native';
 import { styles } from './SeniorLanding.styles';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../../App';
-import { fetchSessionUserId, fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../../utils/supabaseUtils';
+import { fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../../utils/supabaseUtils';
+import { useAuth } from '../../../context/AuthContext';
 
 type SeniorLandingNavigationProp = StackNavigationProp<RootStackParamList, 'SeniorLanding'>;
 
@@ -163,13 +164,10 @@ const handleEmergencyPress = async () => {
 // ----------------------------------------------------------------------------------------
 
 export function SeniorLanding() {
-  const [userId, setUserId] = useState<string | null>(null);
+  const { user } = useAuth();
+  const userId = user?.id; 
+  
   const [residentId, setResidentId] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchSessionUserId(setUserId);
-  }, []);
-
   useEffect(() => {
     if (userId) {
       fetchResidentId(userId, setResidentId);
@@ -251,7 +249,7 @@ export function SeniorLanding() {
       .from('resident_activity_signups')
       .upsert(
         [{ resident_id: residentId, activity_id: selectedActivity.id }],
-        { onConflict: ['resident_id', 'activity_id'] }
+        { onConflict: 'resident_id,activity_id' }
       );
 
     if (error) {

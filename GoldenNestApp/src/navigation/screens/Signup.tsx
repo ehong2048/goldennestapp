@@ -16,7 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../App';
 import { supabase } from '../../../config/supabaseClient'
-import { fetchSessionUserId, fetchSessionUserPhone } from '../../utils/supabaseUtils';
+import { useAuth } from '../../context/AuthContext';
 
 type SignupNavigationProp = StackNavigationProp<RootStackParamList, 'Signup'>;
 
@@ -24,18 +24,17 @@ type UserType = 'caretaker' | 'senior' | null;
 
 export function Signup() {
   const navigation = useNavigation<SignupNavigationProp>();
-  const [userId, setUserId] = useState<string | null>(null);
-  const [userPhone, setUserPhone] = useState<string | null>(null);
-  
-  useEffect(() => {
-    fetchSessionUserId(setUserId);
-    fetchSessionUserPhone(setUserPhone);
-  }, []);
+
+  // Note: since user is going through signup flow, they are not on the user_profiles table yet
+  // Thus, they don't have a userType, so they need to select a userType button
+
+  const { user } = useAuth();
+  const userId = user?.id;
+  const userPhone = user?.phone;
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [userType, setUserType] = useState<UserType>(null);
-  const [loading, setLoading] = useState(false)
 
   const validateInputs = () => {
     if (!firstName.trim() || !lastName.trim()) {
@@ -52,8 +51,6 @@ export function Signup() {
   async function createUserProfile() {
     if (!validateInputs()) return;
 
-    setLoading(true)
-
     // Store additional user info in the 'user_profiles' table on Supabase
     const { error: profileError } = await supabase
       .from('user_profiles')
@@ -64,7 +61,7 @@ export function Signup() {
         user_type: userType,
         phone: userPhone
       });
-
+    
     if (profileError) {
       Alert.alert('Profile Creation Failed', profileError.message);
     }
@@ -96,7 +93,6 @@ export function Signup() {
       }
       navigation.navigate('CaretakerLanding');
     }
-    setLoading(false);
   }
 
   return (
