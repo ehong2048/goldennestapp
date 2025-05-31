@@ -219,7 +219,7 @@ export async function fetchResidentActivityChecklist(
 
 export function CaretakerLanding() {
     const { user } = useAuth();
-    const userId = user?.id; 
+    const userId = user?.id;
 
     const [residentActivityChecklist, setResidentActivityChecklist] = useState<any[]>([]);
     const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
@@ -299,7 +299,7 @@ export function CaretakerLanding() {
     return (
         <ScrollView style={styles.container}>
             <Image source={require("./images/welcomeimg.png")} style={styles.welcomeImage} />
-            <Text style={styles.welcomeText}>Welcome, 
+            <Text style={styles.welcomeText}>Welcome,
                 {firstName ? (
                     <Text style={styles.welcomeText}> {firstName}!</Text>
                 ) : null}
@@ -383,51 +383,6 @@ export function CaretakerLanding() {
                     </View>
                 ))}
             </View>
-
-      {/* Resident signed up activity today */}
-      <View style={styles.separator} />
-      <Text style={styles.sectionTitle1}> Today's Resident Activity Sign-ups </Text>
-      <View style={styles.table}>
-          <View style={styles.tableHeader}>
-          <Text style={styles.headerCell}>Resident</Text>
-          <Text style={styles.headerCell}>Activity</Text>
-          <Text style={styles.headerCell}>Time</Text>
-          <Text style={styles.headerCell}>Location</Text>
-          <Text style={styles.headerCell}>Done</Text>
-      </View>
-      {residentActivityChecklist.length > 0 ? (
-        residentActivityChecklist.map((item, idx) => (
-          <View key={idx} style={styles.tableRow}>
-            <Text style={[styles.cell, item.done && styles.crossedOut]}>
-              {item.resident_name}
-            </Text>
-            <Text style={[styles.cell, item.done && styles.crossedOut]}>
-              {item.activity_name}
-            </Text>
-            <Text style={[styles.cell, item.done && styles.crossedOut]}>
-              {item.time}
-            </Text>
-            <Text style={[styles.cell, item.done && styles.crossedOut]}>
-              {item.location}
-            </Text>
-            <View style={styles.cellcheckbox}>
-            <Checkbox
-              value={!!item.done}
-              onValueChange={() => {
-                const updated = [...residentActivityChecklist];
-                updated[idx].done = !updated[idx].done;
-                setResidentActivityChecklist(updated);
-              }}
-            color={item.done ? '#0d98ba' : undefined}
-            />
-            </View>
-            </View>
-          ))
-        ) : (
-          <Text style={styles.buttonText}>No signed-up activities found for today...</Text>
-          )}
-        </View>
-
 
             <View style={styles.bottomSpacing} />
         </ScrollView>

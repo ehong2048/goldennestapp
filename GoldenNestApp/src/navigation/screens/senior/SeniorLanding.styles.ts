@@ -28,7 +28,7 @@ export const styles = StyleSheet.create({
     marginBottom: 15,
   },
   welcomeText: {
-    fontSize: 28,
+    fontSize: 42,
     textAlign: "center",
     marginBottom: 10,
     fontWeight: "bold",
@@ -41,7 +41,7 @@ export const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   sectionTitle1: {
-    fontSize: 22,
+    fontSize: 28,
     marginVertical: 10,
     alignSelf: "center",
     fontWeight: "bold",
@@ -49,7 +49,7 @@ export const styles = StyleSheet.create({
     ...shadowStyle,
   },
   sectionTitle2: {
-    fontSize: 16,
+    fontSize: 28,
     fontWeight: "bold",
     alignSelf: "center",
     marginTop: 40,
@@ -205,28 +205,39 @@ export const styles = StyleSheet.create({
     marginTop: 20,
   },
 
-
+  // Activity button related
   buttonGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    columnGap: 0,
+    rowGap: 20,
     marginTop: 10,
+    paddingBottom: 100,
   },
 
   activityButton: {
-    backgroundColor: '#e0f7fa',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 12,
-    width: '48%',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    backgroundColor: 'transparent',
+    paddingVertical: 12,
+      paddingHorizontal: 2,
+      borderRadius: 12,
+      marginBottom: 6,
+      marginHorizontal: 2,
+      width: '30%',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+  activityIcon: {
+    width: 90,
+    height: 90,
+    resizeMode: 'contain',
+    marginRight: 3,
   },
+
   activityButtonText: {
     fontSize: 16,
-    color: '#00796b',
+    color: '#333',
     fontWeight: '600',
     textAlign: 'center',
   },

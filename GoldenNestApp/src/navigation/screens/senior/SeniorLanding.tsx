@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { supabase } from '../../../../config/supabaseClient';
 import { useNavigation } from '@react-navigation/native';
 import { styles } from './SeniorLanding.styles';
+import { iconMap, defaultIcon } from './ActivityIcons';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../../App';
 import { fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../../utils/supabaseUtils';
@@ -16,8 +17,8 @@ type SeniorLandingNavigationProp = StackNavigationProp<RootStackParamList, 'Seni
 
 export function SeniorLanding() {
   const { user } = useAuth();
-  const userId = user?.id; 
-  
+  const userId = user?.id;
+
   const navigation = useNavigation<SeniorLandingNavigationProp>();
   const [residentId, setResidentId] = useState<string | null>(null);
   const [residentCalendarIds, setCalendarIds] = useState<string | undefined>(undefined);
@@ -232,16 +233,23 @@ export function SeniorLanding() {
 
         <Text style={styles.sectionTitle2}>You Might Be Interested In</Text>
         <View style={styles.buttonGrid}>
-          {caretakerActivities.map((activity) => (
-            <TouchableOpacity
+          {caretakerActivities.map((activity) => {
+            const activityName = activity.activity_name.toLowerCase();
+            const matchedKey = Object.keys(iconMap).find((key) => activityName.includes(key));
+            const iconSource = matchedKey ? iconMap[matchedKey] : defaultIcon;
+
+            return (
+              <TouchableOpacity
               key={activity.id}
               style={styles.activityButton}
               onPress={() => setSelectedActivity(activity)}
-            >
-              <Text style={styles.activityButtonText}>{activity.activity_name}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+              >
+                <Image source={iconSource} style={styles.activityIcon} />
+                <Text style={styles.activityButtonText}>{activity.activity_name}</Text>
+              </TouchableOpacity>
+            );
+            })}
+          </View>
       </ScrollView>
 
       {selectedActivity && (
