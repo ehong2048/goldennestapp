@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { Button, View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-// import { sendOTP, verifyOTP } from '../../../config/supabaseClient';
 import { Input } from '@rneui/themed'
 import { supabase } from '../../../config/supabaseClient'
+import { Image } from 'react-native';
 
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../App';
 
-type AuthScreenNavigationProp = StackNavigationProp<RootStackParamList, 'CaretakerLanding'>;
+type AuthScreenNavigationProp = StackNavigationProp<RootStackParamList, 'EmailAuthScreen'>;
 
-export default function AuthScreen() {
+export default function EmailAuthScreen() {
   const navigation = useNavigation<AuthScreenNavigationProp>();
 
   const [email, setEmail] = useState('')
@@ -87,9 +87,17 @@ export default function AuthScreen() {
               <Text style={styles.signInButtonText}>{loading ? 'Loading...' : 'Sign In'}</Text>
             </TouchableOpacity>
             <View style={styles.signupContainer}>
-              <Text style={styles.signupText}>Don't have an account? </Text>
-              <Button title="Sign Up" onPress={() => navigation.navigate('Signup')} />
+              <Text style={styles.signupText}> Don't have an account? </Text>
+              <Button title="Sign Up" onPress={() => navigation.navigate('EmailSignup')} />
             </View>
+            <TouchableOpacity
+            onPress={() => navigation.navigate('PhoneAuthScreen')}
+            style={{ marginTop: 20 }}
+            >
+                <Text style={{ color: '#21B6A8', textAlign: 'center', textDecorationLine: 'underline' }}>
+                Sign in by phone number?
+                </Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -161,70 +169,3 @@ const styles = StyleSheet.create({
     color: '#666',
   },
 });
-
-
-// NOTE FROM EMMA: the functions below are for phone authentication. 
-// As of right now, we are waiting for our "From" phone number to be approved on Twilio, so it can't send OTP messages yet.
-
-// export function AuthScreen() {
-//   const [phone, setPhone] = useState('');
-//   const [otp, setOtp] = useState('');
-//   const [loggedIn, setLoggedIn] = useState(false);
-
-//   const handleSendOtp = () => {
-//     sendOTP(phone);
-//   };
-
-//   const handleVerifyOtp = async () => {
-//     await verifyOTP(phone, otp);
-//     setLoggedIn(true);
-//   };
-
-
-//   return (
-//     <View style={styles.container}>
-//       <View style={[styles.verticallySpaced, styles.mt20]}>
-//         <Input
-//           label="Phone Number"
-//           leftIcon={{ type: 'font-awesome', name: 'envelope' }}
-//           onChangeText={setPhone}
-//           value={phone}
-//           placeholder="1234567890"
-//           keyboardType="phone-pad"
-//         />
-//         <Button title="Send OTP" onPress={handleSendOtp} />
-
-//         {loggedIn ? (
-//         <Text>Logged In!</Text>
-//       ) : (
-//         <>
-//           <Input
-//             label="OTP"
-//             placeholder="Enter OTP"
-//             value={otp}
-//             onChangeText={setOtp}
-//             keyboardType="number-pad"
-//           />
-//           <Button title="Verify OTP" onPress={handleVerifyOtp} />
-//         </>
-//       )}
-    
-//       </View>
-//     </View>
-//   );
-// }
-
-// const styles = StyleSheet.create({
-//   container: {
-//     marginTop: 40,
-//     padding: 12,
-//   },
-//   verticallySpaced: {
-//     paddingTop: 4,
-//     paddingBottom: 4,
-//     alignSelf: 'stretch',
-//   },
-//   mt20: {
-//     marginTop: 20,
-//   },
-// })

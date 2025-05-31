@@ -1,10 +1,3 @@
-// import { createClient } from '@supabase/supabase-js';
-
-// const supabaseUrl = 'https://eyedwftanowzuzbyxomz.supabase.co';
-// const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5ZWR3ZnRhbm93enV6Ynl4b216Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDUxOTc1MDYsImV4cCI6MjA2MDc3MzUwNn0.p1hbn_a1gylEyq-FGNWlCFsZT_ZsN3n_7euZ2elZe64';
-
-// export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
 import { AppState } from 'react-native'
 // import 'react-native-url-polyfill/auto'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -35,12 +28,6 @@ AppState.addEventListener('change', (state) => {
   }
 })
 
-
-
-
-
-// NOTE FROM EMMA: the functions below are for phone authentication. 
-// As of right now, we are waiting for our "From" phone number to be approved on Twilio, so it can't send OTP messages yet.
 /**
  * Sends an OTP to the given phone number for authentication
  * @param {string} phone - The phone number including country code (e.g., +1234567890)
@@ -71,7 +58,9 @@ export async function sendOTP(phone) {
   
       if (error) throw error;
       console.log('Login successful:', data);
+      return data;
     } catch (error) {
       console.error('Error verifying OTP:', error.message);
+      return null;
     }
   }

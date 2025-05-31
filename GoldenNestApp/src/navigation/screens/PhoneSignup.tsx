@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,99 +16,97 @@ import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../App';
 import { supabase } from '../../../config/supabaseClient'
+import { useAuth } from '../../context/AuthContext';
 
-type SignupNavigationProp = StackNavigationProp<RootStackParamList, 'Signup'>;
+type PhoneSignupNavigationProp = StackNavigationProp<RootStackParamList, 'PhoneSignup'>;
 
 type UserType = 'caretaker' | 'senior' | null;
 
-export function Signup() {
-  const navigation = useNavigation<SignupNavigationProp>();
+export function PhoneSignup() {
+  const navigation = useNavigation<PhoneSignupNavigationProp>();
+
+  // Note: since user is going through signup flow, they are not on the user_profiles table yet
+  // Thus, they don't have a userType, so they need to select a userType button
+
+  const { user } = useAuth();
+  const userId = user?.id;
+  const userPhone = user?.phone;
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [userType, setUserType] = useState<UserType>(null);
-  const [loading, setLoading] = useState(false)
 
   const validateInputs = () => {
-    if (!firstName.trim() || !lastName.trim() || !email.trim() || !password.trim()) {
+    if (!firstName.trim() || !lastName.trim()) {
       Alert.alert('Error', 'Please fill in all fields');
       return false;
     }
-
     if (!userType) {
       Alert.alert('Error', 'Please select if you are a caretaker or senior');
       return false;
     }
-
-    if (password !== confirmPassword) {
-      Alert.alert('Error', 'Passwords do not match');
-      return false;
-    }
-
     return true;
   };
 
-  async function signUpWithEmail() {
+  async function createUserProfile() {
     if (!validateInputs()) return;
 
-    setLoading(true)
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-    });
-
-    if (error) {
-      Alert.alert('Sign Up Failed', error.message);
-      setLoading(false);
-      return;
+    // Store additional user info in the 'user_profiles' table on Supabase
+    const { error: profileError } = await supabase
+      .from('user_profiles')
+      .insert({
+        id: userId,
+        first_name: firstName,
+        last_name: lastName,
+        user_type: userType,
+        phone: userPhone
+      });
+    
+    if (profileError) {
+      Alert.alert('Profile Creation Failed', profileError.message);
     }
 
-    if (data.user) {
-      // Store additional user info in the 'user_profiles' table on Supabase
-      const { error: profileError } = await supabase
-        .from('user_profiles')
-        .insert({
-          id: data.user.id,
-          first_name: firstName,
-          last_name: lastName,
-          user_type: userType,
-          email: email
-        });
+    if (userType == 'senior') {
+      // Insert resident data into the 'residents' table
+      console.log("Starting to insert into residents table...")
+      const { data: insertedResident, error: residentError } = await supabase
+      .from('residents')
+      .insert({
+        full_name: firstName + ' ' + lastName,
+        user_profiles_id: userId
+      })
+      .select('resident_id')
+      .single();
 
-      if (profileError) {
-        Alert.alert('Profile Creation Failed', profileError.message);
+      if (residentError) {
+        Alert.alert('Resident Creation Failed', residentError.message);
       }
 
-      if (userType == 'senior') {
-        // Insert resident data into the 'residents' table
-        const { error: residentError } = await supabase
-        .from('residents')
-        .insert({
-          full_name: firstName + ' ' + lastName,
-          user_profiles_id: data.user.id
-        });
-        if (residentError) {
-          Alert.alert('Resident Creation Failed', residentError.message);
-        }
-        navigation.navigate('Questionnaire');
+      // Insert into resident_calendars table so the resident has an associated calendar
+      const { error: calendarError } = await supabase
+      .from('resident_calendars')
+      .insert({
+          resident_id: insertedResident?.resident_id
+      });
 
-      } else if (userType == 'caretaker') {
-        // Insert caretaker data into the 'caretakers' table
-        const { error: caretakerError } = await supabase
-        .from('caretakers')
-        .insert({
-          full_name: firstName + ' ' + lastName,
-          user_profiles_id: data.user.id
-        });
-        if (caretakerError) {
-          Alert.alert('Caretaker Creation Failed', caretakerError.message);
-        }
-        navigation.navigate('CaretakerLanding');
+      if (calendarError) {
+          Alert.alert('Calendar Creation Failed', calendarError.message);
       }
-      setLoading(false);
+    
+      navigation.navigate('Questionnaire');
+
+    } else if (userType == 'caretaker') {
+      // Insert caretaker data into the 'caretakers' table
+      const { error: caretakerError } = await supabase
+      .from('caretakers')
+      .insert({
+        full_name: firstName + ' ' + lastName,
+        user_profiles_id: userId
+      });
+      if (caretakerError) {
+        Alert.alert('Caretaker Creation Failed', caretakerError.message);
+      }
+      navigation.navigate('CaretakerLanding');
     }
   }
 
@@ -120,9 +118,6 @@ export function Signup() {
       >
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.inner}>
-            <View style={styles.logoContainer}>
-              <Text style={styles.appName}>GoldenNest</Text>
-            </View>
             
             <Text style={styles.headerText}>Create Account</Text>
             <Text style={styles.subtitle}>Please fill in your information</Text>
@@ -148,44 +143,7 @@ export function Signup() {
                 onChangeText={setLastName}
               />
             </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Email</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your email"
-                placeholderTextColor="example@gmail.com"
-                autoCapitalize="none"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Choose a password"
-                placeholderTextColor="#999"
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Confirm Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Confirm your password"
-                placeholderTextColor="#999"
-                secureTextEntry
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-              />
-            </View>
-
+            
             <View style={styles.roleContainer}>
               <Text style={styles.inputLabel}>I am a:</Text>
               <View style={styles.roleButtonsContainer}>
@@ -227,7 +185,7 @@ export function Signup() {
 
             <TouchableOpacity
                 style={styles.signupButton}
-                onPress={signUpWithEmail}
+                onPress={createUserProfile}
               >
               <Text style={styles.signupButtonText}>Create Account</Text>
             </TouchableOpacity>
@@ -236,7 +194,7 @@ export function Signup() {
               <Text style={styles.loginText}>Already have an account? </Text>
               <View style={styles.loginLinkContainer}>
                 <Button title="Log In"
-                    onPress={() => navigation.navigate('AuthScreen')}
+                    onPress={() => navigation.navigate('PhoneAuthScreen')}
                   />
               </View>
             </View>
@@ -355,10 +313,4 @@ const styles = StyleSheet.create({
   loginLinkContainer: {
     overflow: 'hidden',
   },
-  buttonWrapper: {
-    margin: 10,
-    padding: 10,
-    backgroundColor: '#007BFF',
-    borderRadius: 5,
-  }
 });

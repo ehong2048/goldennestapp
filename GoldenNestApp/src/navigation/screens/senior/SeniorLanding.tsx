@@ -9,18 +9,16 @@ import { useNavigation } from '@react-navigation/native';
 import { styles } from './SeniorLanding.styles';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../../App';
-import {
-  fetchSessionUserId,
-  fetchResidentId,
-  fetchResidentInfo,
-  fetchResidentName
-} from '../../../utils/supabaseUtils';
+import { fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../../utils/supabaseUtils';
+import { useAuth } from '../../../context/AuthContext';
 
 type SeniorLandingNavigationProp = StackNavigationProp<RootStackParamList, 'SeniorLanding'>;
 
 export function SeniorLanding() {
+  const { user } = useAuth();
+  const userId = user?.id; 
+  
   const navigation = useNavigation<SeniorLandingNavigationProp>();
-  const [userId, setUserId] = useState<string | null>(null);
   const [residentId, setResidentId] = useState<string | null>(null);
   const [residentCalendarIds, setCalendarIds] = useState<string | undefined>(undefined);
   const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
@@ -32,10 +30,6 @@ export function SeniorLanding() {
 
   const today = new Date();
   const todayDateString = today.toISOString().split('T')[0];
-
-  useEffect(() => {
-    fetchSessionUserId(setUserId);
-  }, []);
 
   useEffect(() => {
     if (userId) fetchResidentId(userId, setResidentId);
@@ -159,6 +153,7 @@ export function SeniorLanding() {
     const selectedTime = new Date(selectedActivity.time);
     // Check for time conflicts with existing events (within a 30-minute window)
     const conflict = todayAgenda.some(event => {
+
       if (!event.rawTime) return false;
       const eventTime = new Date(event.rawTime);
       return Math.abs(eventTime.getTime() - selectedTime.getTime()) < 30 * 60 * 1000;
@@ -170,9 +165,10 @@ export function SeniorLanding() {
     }
     const { error } = await supabase
       .from('resident_activity_signups')
-      .upsert([{ resident_id: residentId, activity_id: selectedActivity.id }], {
-        onConflict: ['resident_id', 'activity_id']
-      });
+      .upsert(
+        [{ resident_id: residentId, activity_id: selectedActivity.id }],
+        { onConflict: 'resident_id,activity_id' }
+      );
 
     if (error) {
       console.error("Signup error:", error);

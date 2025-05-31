@@ -10,7 +10,8 @@ import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../../../../config/supabaseClient';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../../App';
-import { fetchSessionUserId, fetchCaretakerId_byUserId, fetchCaretakerName } from '../../../utils/supabaseUtils';
+import { fetchCaretakerId_byUserId, fetchCaretakerName } from '../../../utils/supabaseUtils';
+import { useAuth } from '../../../context/AuthContext';
 
 type CaretakerLandingNavigationProp = StackNavigationProp<RootStackParamList, 'CaretakerLanding'>;
 
@@ -133,7 +134,7 @@ const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.a
 // Get all signed-up activities of today for the caretaker’s assigned residents.
 // Input: caretaker ID and today's date
 // For testing caretaker id is hardcoded now:
-caretestId = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
+const caretestId = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
 export async function fetchResidentActivityChecklist(
   caretakerID: string,
   setResidentActivityChecklist: (rows: any[]) => void
@@ -217,14 +218,11 @@ export async function fetchResidentActivityChecklist(
 
 
 export function CaretakerLanding() {
-    const [userId, setUserId] = useState<string | null>(null);
-    const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
+    const { user } = useAuth();
+    const userId = user?.id; 
 
     const [residentActivityChecklist, setResidentActivityChecklist] = useState<any[]>([]);
-
-    useEffect(() => {
-        fetchSessionUserId(setUserId);
-    }, []);
+    const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
 
     useEffect(() => {
     if (userId) {
