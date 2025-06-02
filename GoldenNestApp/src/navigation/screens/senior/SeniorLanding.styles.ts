@@ -1,4 +1,5 @@
-// SeniorLanding.styles.ts
+// SeniorLanding.styles.ts centralized style sheet used for Senior pages
+// to keep Senior UI styling reusable and consistent
 import { StyleSheet } from 'react-native';
 
 const shadowStyle = {
@@ -28,7 +29,7 @@ export const styles = StyleSheet.create({
     marginBottom: 15,
   },
   welcomeText: {
-    fontSize: 28,
+    fontSize: 42,
     textAlign: "center",
     marginBottom: 10,
     fontWeight: "bold",
@@ -41,7 +42,7 @@ export const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   sectionTitle1: {
-    fontSize: 22,
+    fontSize: 28,
     marginVertical: 10,
     alignSelf: "center",
     fontWeight: "bold",
@@ -49,7 +50,7 @@ export const styles = StyleSheet.create({
     ...shadowStyle,
   },
   sectionTitle2: {
-    fontSize: 16,
+    fontSize: 28,
     fontWeight: "bold",
     alignSelf: "center",
     marginTop: 40,
@@ -58,7 +59,7 @@ export const styles = StyleSheet.create({
     ...shadowStyle,
   },
   dateText: {
-    fontSize: 12,
+    fontSize: 16,
     marginBottom: 20,
     color: "#333",
   },
@@ -83,11 +84,13 @@ export const styles = StyleSheet.create({
     padding: 10,
     textAlign: "center",
     fontWeight: "bold",
+    fontSize: 22,
     ...shadowStyle,
   },
   cell: {
     flex: 1,
     padding: 10,
+    fontSize: 18,
     textAlign: "center",
   },
   buttonRow: {
@@ -205,28 +208,41 @@ export const styles = StyleSheet.create({
     marginTop: 20,
   },
 
-
+  // Activity button related
   buttonGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    columnGap: 0,
+    rowGap: 20,
     marginTop: 10,
+    paddingBottom: 100,
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
   },
 
   activityButton: {
-    backgroundColor: '#e0f7fa',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 12,
-    width: '48%',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    backgroundColor: 'transparent',
+    paddingVertical: 12,
+      paddingHorizontal: 2,
+      borderRadius: 12,
+      marginBottom: 6,
+      marginHorizontal: 2,
+      width: '32%',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+  activityIcon: {
+    width: 90,
+    height: 90,
+    resizeMode: 'contain',
+    marginRight: 3,
   },
+
   activityButtonText: {
     fontSize: 16,
-    color: '#00796b',
+    color: '#333',
     fontWeight: '600',
     textAlign: 'center',
   },
