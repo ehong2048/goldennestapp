@@ -131,7 +131,7 @@ export function SeniorLanding() {
 
   // Handle emergency call when Emergency button pressed
   const handleEmergencyPress = async () => {
-  const phoneNumber = "18587902998";
+  const phoneNumber = "18587902998"; 
   const url = `tel:${phoneNumber}`;
 
   if (Platform.OS === 'web') {
@@ -142,7 +142,7 @@ export function SeniorLanding() {
   } else {
     Alert.alert(
       "Emergency Call",
-      "Are you sure you want to call emergency services?",
+      "Are you sure you want to emergency call your caregiver?",
       [
         { text: "Cancel", style: "cancel" },
         {

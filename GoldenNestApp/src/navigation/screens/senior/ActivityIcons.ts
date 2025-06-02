@@ -21,7 +21,7 @@ export const iconMap: { [key: string]: any } = {
   music: require('../../../assets/images/music.png'),
   karaoke: require('../../../assets/images/music.png'),
   medication: require('../../../assets/images/medication.png'),
-  garden: require('../../../assets/images/gardening.png'),
+  gardening: require('../../../assets/images/gardening.png'),
   plant: require('../../../assets/images/gardening.png'),
   social: require('../../../assets/images/social.png'),
   gathering: require('../../../assets/images/social.png'),
@@ -29,7 +29,6 @@ export const iconMap: { [key: string]: any } = {
   walk: require('../../../assets/images/fitness.png'),
   fitness: require('../../../assets/images/fitness.png'),
   exercise: require('../../../assets/images/fitness.png'),
-  pet: require('../../../assets/images/pet.png'),
 };
 
 export const defaultIcon = require('../../../assets/images/default.png');
