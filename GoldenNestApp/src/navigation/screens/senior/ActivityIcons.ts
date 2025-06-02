@@ -1,3 +1,4 @@
+// Icon map page for mapping the activity key words with corresponding icons
 export const iconMap: { [key: string]: any } = {
   dance: require('../../../assets/images/dance.png'),
   ballet: require('../../../assets/images/dance.png'),
@@ -6,7 +7,7 @@ export const iconMap: { [key: string]: any } = {
   book: require('../../../assets/images/book.png'),
   reading: require('../../../assets/images/book.png'),
   art: require('../../../assets/images/art.png'),
-  painting: require('../../../assets/images/art.png'),
+  paint: require('../../../assets/images/art.png'),
   craft: require('../../../assets/images/craft.png'),
   yoga: require('../../../assets/images/meditation.png'),
   meditation: require('../../../assets/images/meditation.png'),
@@ -16,8 +17,9 @@ export const iconMap: { [key: string]: any } = {
   card: require('../../../assets/images/game.png'),
   puzzle: require('../../../assets/images/game.png'),
   movie: require('../../../assets/images/movie.png'),
-  sing: require('../../../assets/images/sing.png'),
-  karaoke: require('../../../assets/images/game.png'),
+  sing: require('../../../assets/images/music.png'),
+  music: require('../../../assets/images/music.png'),
+  karaoke: require('../../../assets/images/music.png'),
   medication: require('../../../assets/images/medication.png'),
   garden: require('../../../assets/images/gardening.png'),
   plant: require('../../../assets/images/gardening.png'),
@@ -27,6 +29,7 @@ export const iconMap: { [key: string]: any } = {
   walk: require('../../../assets/images/fitness.png'),
   fitness: require('../../../assets/images/fitness.png'),
   exercise: require('../../../assets/images/fitness.png'),
+  pet: require('../../../assets/images/pet.png'),
 };
 
 export const defaultIcon = require('../../../assets/images/default.png');

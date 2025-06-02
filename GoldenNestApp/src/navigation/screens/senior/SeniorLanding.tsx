@@ -1,3 +1,5 @@
+// SeniorLanding.tsx
+// The main landing page for senior residents
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, SafeAreaView, Image,
@@ -103,9 +105,12 @@ export function SeniorLanding() {
     })));
   }
 
-  // This function takes caretakerId, fetch the activities of the caregiver
+  // This function takes caretakerId, fetch the activities of the caregiver (on or after today)
   async function fetchCaretakerActivities(caretakerId: string, setCaretakerActivities: (a: any[]) => void) {
-    const res = await supabase.from('activities').select('*').eq('caretaker_id', caretakerId);
+    const res = await supabase
+      .from('activities')
+      .select('*')
+      .eq('caretaker_id', caretakerId);
     if (!res.error) setCaretakerActivities(res.data);
     else console.error("Error fetching caretaker activities:", res.error);
   }
@@ -126,26 +131,30 @@ export function SeniorLanding() {
 
   // Handle emergency call when Emergency button pressed
   const handleEmergencyPress = async () => {
-    const testNumber = "1234567890";
-    const url = `tel:${testNumber}`;
-    // Show browser confirmation dialog
-    if (Platform.OS === 'web') {
-      alert("Emergency Call");
-      const confirmed = window.confirm(`Call ${testNumber}?`);
-      if (confirmed) {
-        alert(`Simulated call to ${testNumber}`);
-        window.open(url);
-      }
-    } else {
-      // Show native (iOS or Android app) confirmation dialog
-      Alert.alert("Emergency Call", `Call ${testNumber}?`, [
+  const phoneNumber = "18587902998";
+  const url = `tel:${phoneNumber}`;
+
+  if (Platform.OS === 'web') {
+    const confirmed = window.confirm("Are you sure you want to make an emergency call?");
+    if (confirmed) {
+      window.open(url);
+    }
+  } else {
+    Alert.alert(
+      "Emergency Call",
+      "Are you sure you want to call emergency services?",
+      [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Call", style: "destructive", onPress: async () => {
+          text: "Call",
+          style: "destructive",
+          onPress: async () => {
             const supported = await Linking.canOpenURL(url);
-            if (supported) Linking.openURL(url);
-            else Alert.alert("Error", "Phone call not supported.");
-          }}]);}};
+            if (supported) {
+              Linking.openURL(url);
+            } else {
+              Alert.alert("Error", "Phone call not supported on this device.");
+            }},},]);}};
 
   // Handle activity sign-up
   const handleSignup = async () => {

@@ -1,4 +1,5 @@
-// SeniorLanding.styles.ts
+// SeniorLanding.styles.ts centralized style sheet used for Senior pages
+// to keep Senior UI styling reusable and consistent
 import { StyleSheet } from 'react-native';
 
 const shadowStyle = {
@@ -58,7 +59,7 @@ export const styles = StyleSheet.create({
     ...shadowStyle,
   },
   dateText: {
-    fontSize: 12,
+    fontSize: 16,
     marginBottom: 20,
     color: "#333",
   },
@@ -83,11 +84,13 @@ export const styles = StyleSheet.create({
     padding: 10,
     textAlign: "center",
     fontWeight: "bold",
+    fontSize: 22,
     ...shadowStyle,
   },
   cell: {
     flex: 1,
     padding: 10,
+    fontSize: 18,
     textAlign: "center",
   },
   buttonRow: {
@@ -214,6 +217,8 @@ export const styles = StyleSheet.create({
     rowGap: 20,
     marginTop: 10,
     paddingBottom: 100,
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
   },
 
   activityButton: {
@@ -223,7 +228,7 @@ export const styles = StyleSheet.create({
       borderRadius: 12,
       marginBottom: 6,
       marginHorizontal: 2,
-      width: '30%',
+      width: '32%',
       alignItems: 'center',
       justifyContent: 'center',
     },
