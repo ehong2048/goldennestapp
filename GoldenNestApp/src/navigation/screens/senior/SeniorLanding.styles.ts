@@ -219,6 +219,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 100,
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+
   },
 
   activityButton: {
