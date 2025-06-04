@@ -26,11 +26,6 @@ type AgendaItem = {
     done?: boolean;
 };
 
-// Hardcoded for now, will change later
-// const caretaker_id = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
-const patient_name = "David Miller"
-
-
 // This function takes today's date and caretaker_id,
 // and fetches all medications, activities, and events associated with that caretaker
 export async function fetchTodayAgendaByCaretaker(
@@ -42,46 +37,72 @@ export async function fetchTodayAgendaByCaretaker(
         return; // Prevent the query from running
     }
 
-// Convert local start and end of today to UTC ISO strings
-const localStart = new Date();
-localStart.setHours(0, 0, 0, 0);
+    // Convert local start and end of today to UTC ISO strings
+    const localStart = new Date();
+    localStart.setHours(0, 0, 0, 0);
 
-const localEnd = new Date();
-localEnd.setHours(23, 59, 59, 999);
+    const localEnd = new Date();
+    localEnd.setHours(23, 59, 59, 999);
 
-const todayStartUTC = localStart.toISOString(); // e.g., "2025-05-15T07:00:00.000Z" (if in PDT)
-const todayEndUTC = localEnd.toISOString();
+    const todayStartUTC = localStart.toISOString(); // e.g., "2025-05-15T07:00:00.000Z" (if in PDT)
+    const todayEndUTC = localEnd.toISOString();
 
-// Query Supabase using UTC times
-const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.all([
-    supabase
-        .from('medicines')
-        .select('*')
-        .gte('time', todayStartUTC)
-        .lte('time', todayEndUTC)
-        .eq('caretaker_id', caretakerId),
+    // Query Supabase using UTC times
+    // Example with medications (repeat for others as needed)
+    const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.all([
+        supabase
+            .from('medicines')
+            .select(`
+            *,
+            resident_calendars (
+                resident_id,
+                residents (
+                    full_name
+                )
+            )
+        `)
+            .gte('time', todayStartUTC)
+            .lte('time', todayEndUTC)
+            .eq('caretaker_id', caretakerId),
 
-    supabase
-        .from('physical_therapies')
-        .select('*')
-        .gte('time', todayStartUTC)
-        .lte('time', todayEndUTC)
-        .eq('caretaker_id', caretakerId),
+        supabase
+            .from('physical_therapies')
+            .select(`
+            *,
+            resident_calendars (
+                resident_id,
+                residents (
+                    full_name
+                )
+            )
+        `)
+            .gte('time', todayStartUTC)
+            .lte('time', todayEndUTC)
+            .eq('caretaker_id', caretakerId),
 
-    supabase
-        .from('family_visits')
-        .select('*')
-        .gte('time', todayStartUTC)
-        .lte('time', todayEndUTC)
-        .eq('caretaker_id', caretakerId),
+        supabase
+            .from('family_visits')
+            .select(`
+            *,
+            resident_calendars (
+                resident_id,
+                residents (
+                    full_name
+                )
+            )
+        `)
+            .gte('time', todayStartUTC)
+            .lte('time', todayEndUTC)
+            .eq('caretaker_id', caretakerId),
 
-    supabase
-        .from('activities')
-        .select('*')
-        .gte('time', todayStartUTC)
-        .lte('time', todayEndUTC)
-        .eq('caretaker_id', caretakerId),
-]);
+        supabase
+            .from('activities')
+            .select('*')
+            .gte('time', todayStartUTC)
+            .lte('time', todayEndUTC)
+            .eq('caretaker_id', caretakerId),
+    ]);
+
 
     // Combine and sort the agenda by time
     if (medicationsRes.error || therapiesRes.error || visitsRes.error || activitiesRes.error) {
@@ -92,21 +113,21 @@ const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.a
                 name: med.medication_name,
                 time: new Date(med.time),
                 location: med.location || "Resident Room",
-                patient_name: patient_name,
+                patient_name: med.resident_calendars?.residents?.full_name ?? "Unknown",
                 event_type: "medication",
             })),
             ...(therapiesRes.data ?? []).map((therapy) => ({
                 name: therapy.therapy_type,
                 time: new Date(therapy.time),
                 location: therapy.location || "Therapy Room",
-                patient_name: patient_name,
+                patient_name: therapy.resident_calendars?.residents?.full_name ?? "Unknown",
                 event_type: "therapy",
             })),
             ...(visitsRes.data ?? []).map((visit) => ({
                 name: `Visit: ${visit.relationships}`,
                 time: new Date(visit.time),
                 location: visit.location || "Lobby",
-                patient_name: patient_name,
+                patient_name: visit.resident_calendars?.residents?.full_name ?? "Unknown",
                 event_type: "visit",
             })),
             ...(activitiesRes.data ?? []).map((activity) => ({
@@ -131,92 +152,6 @@ const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.a
     }
 }
 
-// Get all signed-up activities of today for the caretaker’s assigned residents.
-// Input: caretaker ID and today's date
-// For testing caretaker id is hardcoded now:
-const caretestId = "8d31e080-6afc-4512-8c26-b640fc0e7d3c"
-export async function fetchResidentActivityChecklist(
-  caretakerID: string,
-  setResidentActivityChecklist: (rows: any[]) => void
-) {
-  //const today = new Date().toISOString().split("T")[0];
-  const today = "2025-04-28";  // Hardcoded for testing
-
-  // 1. Get resident_ids assigned to caretaker
-  const { data: assignmentData, error: assignmentError } = await supabase
-    .from('resident_caretaker_assignments')
-    .select('resident_id')
-    .eq('caretaker_id', caretakerID);
-
-  if (assignmentError || !assignmentData) {
-    console.error("Error fetching caretaker assignments:", assignmentError);
-    setResidentActivityChecklist([]);
-    return;
-  }
-
-  const residentIds = assignmentData.map((row) => row.resident_id);
-
-  if (residentIds.length === 0) return;
-
-  // 2. Get all activity signups for these residents
-  const { data: signupData, error: signupError } = await supabase
-    .from('resident_activity_signups')
-    .select('resident_id, activity_id')
-    .in('resident_id', residentIds);
-
-  if (signupError || !signupData) {
-    console.error("Error fetching activity signups:", signupError);
-    setResidentActivityChecklist([]);
-    return;
-  }
-
-  const activityIds = signupData.map((row) => row.activity_id);
-
-  if (activityIds.length === 0) return;
-
-  // 3. Get activity details for today
-  const { data: activityData, error: activityError } = await supabase
-    .from('activities')
-    .select('id, activity_name, time, location')
-    .in('id', activityIds);
-
-  if (activityError || !activityData) {
-    console.error("Error fetching activity info:", activityError);
-    setResidentActivityChecklist([]);
-    return;
-  }
-
-  const activitiesToday = activityData.filter(a => a.time?.startsWith(today));
-  const activitiesById = Object.fromEntries(activitiesToday.map(a => [a.id, a]));
-
-  // 4. Map signup to resident names
-  const { data: residentData } = await supabase
-    .from('residents')
-    .select('resident_id, full_name')
-    .in('resident_id', residentIds);
-
-  const nameMap = Object.fromEntries(residentData.map(r => [r.resident_id, r.full_name]));
-
-  const result = signupData
-    .filter(s => activitiesById[s.activity_id])
-    .map(s => ({
-      resident_name: nameMap[s.resident_id] || "Unknown",
-      activity_name: activitiesById[s.activity_id].activity_name,
-      time: new Date(activitiesById[s.activity_id].time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      location: activitiesById[s.activity_id].location || "Common Area",
-      done: false,
-    }))
-    .sort((a, b) => {
-      if (a.resident_name < b.resident_name) return -1;
-      if (a.resident_name > b.resident_name) return 1;
-      return a.time.localeCompare(b.time);
-    });
-
-  setResidentActivityChecklist(result);
-}
-// ------------------------------------------------------------------------------
-
-
 export function CaretakerLanding() {
     const { user } = useAuth();
     const userId = user?.id;
@@ -225,9 +160,9 @@ export function CaretakerLanding() {
     const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
 
     useEffect(() => {
-    if (userId) {
-        fetchCaretakerId_byUserId(userId, setCaretakerId);
-    }
+        if (userId) {
+            fetchCaretakerId_byUserId(userId, setCaretakerId);
+        }
     }, [userId]);
 
     const navigation = useNavigation<CaretakerLandingNavigationProp>();
@@ -250,7 +185,7 @@ export function CaretakerLanding() {
                     }));
                     setAgenda(enriched);
                 });
-        }
+            }
 
             // No cleanup needed
             return () => { };
@@ -262,16 +197,10 @@ export function CaretakerLanding() {
     const [firstName, setFirstName] = useState<string>("");
 
     useEffect(() => {
-    if (caretakerId) {
-        fetchCaretakerName(caretakerId, setFirstName);
-    }
-}, [caretakerId]);
-
-    // Fetch residents' signed up activities
-    useEffect(() => {
-      fetchResidentActivityChecklist(caretestId, setResidentActivityChecklist);
-    }, []);
-
+        if (caretakerId) {
+            fetchCaretakerName(caretakerId, setFirstName);
+        }
+    }, [caretakerId]);
 
     // ------ fetch backend data END --------- //
 
@@ -332,7 +261,9 @@ export function CaretakerLanding() {
                     <Text style={styles.buttonText}>Go to Master Calendar</Text>
                 </TouchableOpacity>
             </View>
+
             <View style={styles.separator} />
+            
             <Text style={styles.sectionTitle1}> Your Agenda Today </Text>
             <View style={styles.table}>
                 <View style={styles.tableHeader}>
@@ -510,8 +441,8 @@ const styles = StyleSheet.create({
         height: 50, // Add extra space at the bottom for scrolling
     },
     crossedOut: {
-      textDecorationLine: 'line-through',
-      color: '#aaa',
+        textDecorationLine: 'line-through',
+        color: '#aaa',
     },
 
 });
