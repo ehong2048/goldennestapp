@@ -13,6 +13,7 @@ import { iconMap, defaultIcon } from './ActivityIcons';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../../App';
 import { fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../../utils/supabaseUtils';
+import { simpleLLMCall } from '../../../utils/llmUtils';
 import { useAuth } from '../../../context/AuthContext';
 
 type SeniorLandingNavigationProp = StackNavigationProp<RootStackParamList, 'SeniorLanding'>;
@@ -30,9 +31,14 @@ export function SeniorLanding() {
   const [firstName, setFirstName] = useState<string>("");
   const [todayAgenda, setTodayAgenda] = useState<any[]>([]);
   const [selectedActivity, setSelectedActivity] = useState<any | null>(null);
+  const [activityIcons, setActivityIcons] = useState<{ [id: string]: any }>({});
 
   const today = new Date();
   const todayDateString = today.toISOString().split('T')[0];
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date();
+  end.setHours(23, 59, 59, 999);
 
   useEffect(() => {
     if (userId) fetchResidentId(userId, setResidentId);
@@ -54,6 +60,20 @@ export function SeniorLanding() {
     if (caretakerId) fetchCaretakerActivities(caretakerId, setCaretakerActivities);
   }, [caretakerId]);
 
+  useEffect(() => {
+      const fetchIcons = async () => {
+      const iconPromises = caretakerActivities.map(async (activity) => {
+      const icon = await getIconForEventName(activity.activity_name);
+      return { id: activity.id, icon };
+    });
+    const results = await Promise.all(iconPromises);
+    const iconsById = Object.fromEntries(results.map(({ id, icon }) => [id, icon]));
+    setActivityIcons(iconsById);
+  };
+    if (caretakerActivities.length > 0) fetchIcons();
+  }, [caretakerActivities]);
+
+
   // This function takes today's date, the resident's calendar id, resident's activity ids;
   //  and fetches the resident's daily agenda with events sorted by time
   async function fetchTodayAgenda(
@@ -63,11 +83,6 @@ export function SeniorLanding() {
     setAgenda: (a: any[]) => void
   ) {
     if (!calendarId) return;
-
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date();
-    end.setHours(23, 59, 59, 999);
 
     const [medicationsRes, therapiesRes, visitsRes, activitiesRes] = await Promise.all([
       supabase.from('medicines').select('*').gte('time', start.toISOString()).lte('time', end.toISOString()).in('resident_calendar_id', calendarId),
@@ -105,13 +120,15 @@ export function SeniorLanding() {
     })));
   }
 
-  // This function takes caretakerId, fetch the activities of the caregiver (on or after today)
+  // This function takes caretakerId, fetch the future activities of the caregiver (on or after today)
   async function fetchCaretakerActivities(caretakerId: string, setCaretakerActivities: (a: any[]) => void) {
     const res = await supabase
       .from('activities')
       .select('*')
+      .gt('time', start.toISOString())
       .eq('caretaker_id', caretakerId);
-    if (!res.error) setCaretakerActivities(res.data);
+    if (!res.error) {
+      setCaretakerActivities(res.data);}
     else console.error("Error fetching caretaker activities:", res.error);
   }
 
@@ -129,9 +146,32 @@ export function SeniorLanding() {
     setSignedUpActivityIds(ids);
   }
 
+   // This function gets the icon image using LLM etc.
+  async function getIconForEventName(eventName: string): Promise<any> {
+    const systemPrompt = `From the activity name below, return exactly one lowercase keyword that best matches the theme.
+    Choose from the following list for example: dance, yoga, art, game, music, exercise, cooking, craft, movie, book, social, meditation, garden, memory, stretch.
+    Only return the keyword. Do not include any explanation, formatting, or punctuation.
+    If the keyword is a noun, return it in its singular form.`;
+    const raw = await simpleLLMCall(systemPrompt, eventName);
+    // Clean and extract a single word from LLM output
+    const cleaned = raw?.trim().toLowerCase().match(/^[a-z]+/)?.[0];
+    // 1. Try using LLM keyword if valid
+    if (cleaned && iconMap[cleaned]) {
+      return iconMap[cleaned];
+    }
+    // 2. keyword match from activity name string if step 1 not match
+    const lowered = eventName.toLowerCase();
+    const matchedKey = Object.keys(iconMap).find((key) => lowered.includes(key));
+    if (matchedKey) {
+      return iconMap[matchedKey];
+    }
+    // 3. default icon if the above two steps not match
+    return defaultIcon;
+  }
+
   // Handle emergency call when Emergency button pressed
   const handleEmergencyPress = async () => {
-  const phoneNumber = "18587902998"; 
+  const phoneNumber = "18587902998";
   const url = `tel:${phoneNumber}`;
 
   if (Platform.OS === 'web') {
@@ -142,7 +182,7 @@ export function SeniorLanding() {
   } else {
     Alert.alert(
       "Emergency Call",
-      "Are you sure you want to emergency call your caregiver?",
+      "Are you sure you want to call emergency services?",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -156,7 +196,7 @@ export function SeniorLanding() {
               Alert.alert("Error", "Phone call not supported on this device.");
             }},},]);}};
 
-  // Handle activity sign-up
+  // Handle activity sign-up and take care of conflicts
   const handleSignup = async () => {
     if (!selectedActivity || !residentId) return;
 
@@ -243,17 +283,13 @@ export function SeniorLanding() {
         <Text style={styles.sectionTitle2}>You Might Be Interested In</Text>
         <View style={styles.buttonGrid}>
           {caretakerActivities.map((activity) => {
-            const activityName = activity.activity_name.toLowerCase();
-            const matchedKey = Object.keys(iconMap).find((key) => activityName.includes(key));
-            const iconSource = matchedKey ? iconMap[matchedKey] : defaultIcon;
-
             return (
               <TouchableOpacity
               key={activity.id}
               style={styles.activityButton}
               onPress={() => setSelectedActivity(activity)}
               >
-                <Image source={iconSource} style={styles.activityIcon} />
+                <Image source={activityIcons[activity.id] ?? defaultIcon} style={styles.activityIcon} />
                 <Text style={styles.activityButtonText}>{activity.activity_name}</Text>
               </TouchableOpacity>
             );
