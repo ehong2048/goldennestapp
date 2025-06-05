@@ -101,6 +101,8 @@ export function AddEventDisplay() {
         return new Intl.DateTimeFormat('en-US', options).format(time);
     };
 
+    // ****** Calendar Component Handler ********* //
+
     // Function to fetch events from Supabase database
     const fetchEvents = async () => {
         setIsLoading(true);
@@ -131,8 +133,6 @@ export function AddEventDisplay() {
                 .from('activities')
                 .select('id, activity_name, time, location')
                 .eq('caretaker_id', caretakerId)
-                .gte('time', startUtc.toISOString())
-                .lte('time', endUtc.toISOString())
                 .order('time', { ascending: true });
 
             if (error) throw error;
