@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, Button, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Button, Platform, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../../../config/supabase';
 import { fetchCaretakerId_byUserId } from '../../../utils/supabaseUtils';
 import { useAuth } from '../../../context/AuthContext';
-
+import DropDownPicker from 'react-native-dropdown-picker';
+import { KeyboardAwareFlatList } from 'react-native-keyboard-aware-scroll-view';
 
 export default function ChoosePatient() {
   const { user } = useAuth();
@@ -12,7 +13,7 @@ export default function ChoosePatient() {
 
   const [patients, setPatients] = useState<any[]>([]);
   // const [newPatientName, setNewPatientName] = useState('');
-  const [selectedPatient, setSelectedPatient] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState(null);
   const [eventType, setEventType] = useState<'medicine' | 'family_visit' | 'physical_therapy'>('medicine');
   const [medicationName, setMedicationName] = useState('');
   const [dosage, setDosage] = useState('');
@@ -28,6 +29,10 @@ export default function ChoosePatient() {
   const [caretakerId, setCaretakerId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
 
+  // for dropdown search feature of Select Patient
+  const [open, setOpen] = useState(false);
+  const [dropdownItems, setDropdownItems] = useState<any[]>([]);
+
   useEffect(() => {
     const fetchPatients = async () => {
       const { data, error } = await supabase
@@ -37,7 +42,11 @@ export default function ChoosePatient() {
         Alert.alert('Error fetching patients', error.message);
       } else if (data) {
         setPatients(data);
-        if (data.length > 0) setSelectedPatient(data[0].resident_id);
+        setDropdownItems(data.map((patient: any) => ({
+          label: patient.full_name,
+          value: patient.resident_id,
+        })));
+        // if (data.length > 0) setSelectedPatient(data[0].resident_id);
       }
     };
     fetchPatients();
@@ -87,8 +96,6 @@ export default function ChoosePatient() {
     }
     const selectedPatientObj = patients.find((p: any) => p.resident_id === selectedPatient);
     if (!selectedPatientObj) return;
-    const formattedDate = date.toISOString().split('T')[0];
-    const formattedTime = time.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
     const combinedDateTime = new Date(
       date.getFullYear(),
       date.getMonth(),
@@ -97,68 +104,63 @@ export default function ChoosePatient() {
       time.getMinutes()
     );
     const isoDateTime = combinedDateTime.toISOString();
-    const { data: calendarData, error } = await supabase.from('resident_calendars').insert([
-      {
-        resident_id: selectedPatientObj.resident_id,
-        type: eventType,
-        activity: eventType === 'medicine' ? medicationName : eventType === 'family_visit' ? visitorNames : therapyType,
-        date: formattedDate,
-        time: formattedTime,
-        location,
-      },
-    ]).select();
-    if (error) {
-      Alert.alert('Error assigning event', error.message);
+
+    const residentCalendarRes = await supabase
+          .from('resident_calendars')
+          .select('id')
+          .eq('resident_id', selectedPatientObj.resident_id);
+    if (!residentCalendarRes.data || residentCalendarRes.data.length === 0) {
+      Alert.alert('No calendar found for resident:', selectedPatientObj.resident_id);
       return;
     }
-    if (calendarData && calendarData.length > 0) {
-      const resident_calendar_id = calendarData[0].id;
-      let eventError = null;
-      if (eventType === 'medicine') {
-        const { error: medError } = await supabase.from('medicines').insert([
-          {
-            resident_calendar_id,
-            medication_name: medicationName,
-            dosage,
-            location,
-            notes,
-            caretaker_id: caretakerId,
-            time: isoDateTime,
-          },
-        ]);
-        eventError = medError;
-      } else if (eventType === 'family_visit') {
-        const { error: visitError } = await supabase.from('family_visits').insert([
-          {
-            resident_calendar_id,
-            visitor_names: visitorNames,
-            relationships: relationship,
-            notes,
-            time: isoDateTime,
-            caretaker_id: caretakerId,
-            location,
-          },
-        ]);
-        eventError = visitError;
-      } else if (eventType === 'physical_therapy') {
-        const { error: therapyError } = await supabase.from('physical_therapies').insert([
-          {
-            resident_calendar_id,
-            therapy_type: therapyType,
-            doctor_name: doctorName,
-            notes,
-            time: isoDateTime,
-            caretaker_id: caretakerId,
-            location,
-          },
-        ]);
-        eventError = therapyError;
-      }
-      if (eventError) {
-        Alert.alert('Error adding event details', eventError.message);
-        return;
-      }
+    const resident_calendar_id = residentCalendarRes.data[0].id;
+
+    let eventError = null;
+    if (eventType === 'medicine') {
+      const { error: medError } = await supabase.from('medicines').insert([
+        {
+          resident_calendar_id,
+          medication_name: medicationName,
+          dosage,
+          location,
+          notes,
+          caretaker_id: caretakerId,
+          time: isoDateTime,
+        },
+      ]);
+      eventError = medError;
+    } else if (eventType === 'family_visit') {
+      const { error: visitError } = await supabase.from('family_visits').insert([
+        {
+          resident_calendar_id,
+          visitor_names: visitorNames,
+          relationships: relationship,
+          notes,
+          time: isoDateTime,
+          caretaker_id: caretakerId,
+          location,
+        },
+      ]);
+      eventError = visitError;
+    } else if (eventType === 'physical_therapy') {
+      const { error: therapyError } = await supabase.from('physical_therapies').insert([
+        {
+          resident_calendar_id,
+          therapy_type: therapyType,
+          doctor_name: doctorName,
+          notes,
+          time: isoDateTime,
+          caretaker_id: caretakerId,
+          location,
+        },
+      ]);
+      eventError = therapyError;
     }
+    if (eventError) {
+      Alert.alert('Error adding event details', eventError.message);
+      return;
+    }
+
     setMedicationName('');
     setDosage('');
     setVisitorNames('');
@@ -171,7 +173,12 @@ export default function ChoosePatient() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <KeyboardAwareFlatList
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.container}
+      data={[]} // no list data, just form in header
+      ListHeaderComponent={
+      <View style={{ flex: 1 }}>
       {/* COMMENTED OUT: Removed functionality to add patient because patients sign up
       on their own in the resident flow. Including both flows is redundant. */}
       {/* <Text style={styles.title}>Add or Select Patient</Text>
@@ -186,7 +193,7 @@ export default function ChoosePatient() {
         <Button title="Add Patient" onPress={handleAddPatient} />
       </View> */}
 
-      <Text style={styles.sectionTitle}>Select Patient</Text>
+      {/* <Text style={styles.sectionTitle}>Select Patient</Text>
       <View style={styles.patientList}>
         {patients.map((patient: any) => (
           <TouchableOpacity
@@ -205,6 +212,26 @@ export default function ChoosePatient() {
             </Text>
           </TouchableOpacity>
         ))}
+      </View> */}
+
+      <Text style={styles.sectionTitle}>Select Patient</Text>
+      <View style={{ zIndex: 3000, height: open ? 250 : 50 }}>
+      <DropDownPicker
+        open={open}
+        setOpen={setOpen}
+        items={dropdownItems}
+        setItems={setDropdownItems}
+        value={selectedPatient}
+        setValue={setSelectedPatient}
+        placeholder=""
+        searchable={true}
+        searchPlaceholder="Search patient..."
+        listMode="SCROLLVIEW"
+        zIndex={3000}             
+        zIndexInverse={1000} 
+        style={{ marginBottom: open ? 150 : 20 }}
+        dropDownContainerStyle={{ zIndex: 2999 }}
+      />
       </View>
 
       <Text style={styles.sectionTitle}>Select Event Type</Text>
@@ -355,7 +382,11 @@ export default function ChoosePatient() {
       />
 
       <Button title="Assign" onPress={handleAssign} />
-    </ScrollView>
+    </View>
+    
+      }
+    renderItem={() => null}
+    />
   );
 }
 
@@ -364,6 +395,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: 20,
     backgroundColor: '#fff',
+    zIndex: 0,
   },
   title: {
     fontSize: 24,
@@ -447,5 +479,13 @@ const styles = StyleSheet.create({
     color: '#444',
     marginBottom: 8,
     marginTop: 8,
+  },
+  searchInput: {
+  padding: 10,
+  marginVertical: 10,
+  borderWidth: 1,
+  borderColor: '#ccc',
+  borderRadius: 10,
+  fontSize: 16,
   },
 }); 
