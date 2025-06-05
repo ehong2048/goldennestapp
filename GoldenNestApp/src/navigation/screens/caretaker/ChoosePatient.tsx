@@ -2,11 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, Button, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../../../config/supabase';
-import { fetchSessionUserId, fetchCaretakerId_byUserId } from '../../../utils/supabaseUtils';
+import { fetchCaretakerId_byUserId } from '../../../utils/supabaseUtils';
+import { useAuth } from '../../../context/AuthContext';
+
 
 export default function ChoosePatient() {
+  const { user } = useAuth();
+  const userId = user?.id;
+
   const [patients, setPatients] = useState<any[]>([]);
-  const [newPatientName, setNewPatientName] = useState('');
+  // const [newPatientName, setNewPatientName] = useState('');
   const [selectedPatient, setSelectedPatient] = useState('');
   const [eventType, setEventType] = useState<'medicine' | 'family_visit' | 'physical_therapy'>('medicine');
   const [medicationName, setMedicationName] = useState('');
@@ -20,7 +25,6 @@ export default function ChoosePatient() {
   const [location, setLocation] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
   const [caretakerId, setCaretakerId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
 
@@ -40,42 +44,41 @@ export default function ChoosePatient() {
   }, []);
 
   useEffect(() => {
-    fetchSessionUserId(setUserId);
-  }, []);
-
-  useEffect(() => {
     if (userId) {
       fetchCaretakerId_byUserId(userId, setCaretakerId);
     }
   }, [userId]);
 
-  const handleAddPatient = async () => {
-    if (!newPatientName.trim()) {
-      Alert.alert('Please enter a name');
-      return;
-    }
-    const { data, error } = await supabase
-      .from('residents')
-      .insert([{ full_name: newPatientName.trim() }])
-      .select();
-    if (error) {
-      Alert.alert('Error adding patient', error.message);
-      return;
-    }
-    if (data && data.length > 0) {
-      setPatients([...patients, data[0]]);
-      setNewPatientName('');
-      setSelectedPatient(data[0].resident_id);
-      if (caretakerId) {
-        const { error: assignError } = await supabase
-          .from('resident_caretaker_assignments')
-          .insert([{ resident_id: data[0].resident_id, caretaker_id: caretakerId }]);
-        if (assignError) {
-          Alert.alert('Error assigning caretaker', assignError.message);
-        }
-      }
-    }
-  };
+  // COMMENTED OUT: Removed functionality to add patient because patients sign up
+  // on their own in the resident flow. Including both flows is redundant.
+
+  // const handleAddPatient = async () => {
+  //   if (!newPatientName.trim()) {
+  //     Alert.alert('Please enter a name');
+  //     return;
+  //   }
+  //   const { data, error } = await supabase
+  //     .from('residents')
+  //     .insert([{ full_name: newPatientName.trim() }])
+  //     .select();
+  //   if (error) {
+  //     Alert.alert('Error adding patient', error.message);
+  //     return;
+  //   }
+  //   if (data && data.length > 0) {
+  //     setPatients([...patients, data[0]]);
+  //     setNewPatientName('');
+  //     setSelectedPatient(data[0].resident_id);
+  //     if (caretakerId) {
+  //       const { error: assignError } = await supabase
+  //         .from('resident_caretaker_assignments')
+  //         .insert([{ resident_id: data[0].resident_id, caretaker_id: caretakerId }]);
+  //       if (assignError) {
+  //         Alert.alert('Error assigning caretaker', assignError.message);
+  //       }
+  //     }
+  //   }
+  // };
 
   const handleAssign = async () => {
     if (!selectedPatient || (eventType === 'medicine' && (!medicationName || !dosage || !location))) {
@@ -169,7 +172,9 @@ export default function ChoosePatient() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Add or Select Patient</Text>
+      {/* COMMENTED OUT: Removed functionality to add patient because patients sign up
+      on their own in the resident flow. Including both flows is redundant. */}
+      {/* <Text style={styles.title}>Add or Select Patient</Text>
       
       <View style={styles.inputContainer}>
         <TextInput
@@ -179,7 +184,7 @@ export default function ChoosePatient() {
           style={styles.input}
         />
         <Button title="Add Patient" onPress={handleAddPatient} />
-      </View>
+      </View> */}
 
       <Text style={styles.sectionTitle}>Select Patient</Text>
       <View style={styles.patientList}>
