@@ -3,8 +3,9 @@ import { StyleSheet, View, Text, TextInput, ScrollView, Alert, TouchableOpacity,
 import { Calendar } from 'react-native-calendars';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../../../../config/supabaseClient';
-import { fetchSessionUserId, fetchCaretakerId_byUserId, fetchCaretakerName } from '../../../utils/supabaseUtils';
+import { fetchCaretakerId_byUserId, fetchCaretakerName } from '../../../utils/supabaseUtils';
 import { simpleLLMCall } from '../../../utils/llmUtils';
+import { useAuth } from '../../../context/AuthContext';
 
 const sliderQuestions = [
     "Do you enjoy group social events?",
@@ -65,6 +66,9 @@ export async function fetchAggregatedResidentPreferences(
 
 
 export function AddEventDisplay() {
+    const { user } = useAuth();
+    const userId = user?.id;
+
     // States for form inputs and events
     const [title, setTitle] = useState('');
     const [location, setLoc] = useState('');
@@ -78,12 +82,7 @@ export function AddEventDisplay() {
     const [averagedPreferences, setAveragedPreferences] = useState<Record<string, number>>({});
 
     // Fetch Caretaker ID
-    const [userId, setUserId] = useState<string | null>(null);
     const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
-
-    useEffect(() => {
-        fetchSessionUserId(setUserId);
-    }, []);
 
     useEffect(() => {
         if (userId) {
