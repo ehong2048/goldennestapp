@@ -299,13 +299,37 @@ export function AddEventDisplay() {
 
     // Add more variation in LLM response
     const exampleSets = [
-    `Examples:
-    - "Gardening Club: Residents plant herbs in raised beds."
-    - "Trivia Night: A fun quiz evening with snacks and prizes."`,
+        `Examples:
+  - "Gardening Club: Residents plant herbs in raised beds."
+  - "Trivia Night: A fun quiz evening with snacks and prizes."`,
 
-    `Examples:
-    - "Karaoke Hour: Residents sing along to classics."
-    - "Scenic Bus Ride: A drive through nearby countryside."`
+        `Examples:
+  - "Karaoke Hour: Residents sing along to classics."
+  - "Scenic Bus Ride: A drive through nearby countryside."`,
+
+        `Examples:
+  - "Cooking Workshop: Residents make no-bake desserts together."
+  - "Chair Yoga: A guided stretching class designed for mobility."`,
+
+        `Examples:
+  - "Story Circle: Residents share favorite life stories around a theme."
+  - "Birdwatching Walk: Light stroll with binoculars in the garden."`,
+
+        `Examples:
+  - "Board Game Café: Social hour with Scrabble, checkers, and tea."
+  - "Classic Movie Matinee: Watch a film from the 50s or 60s with popcorn."`,
+
+        `Examples:
+  - "Tech Time: Residents learn to use tablets to video call family."
+  - "Pen Pal Letters: Residents write and receive letters from students."`,
+
+        `Examples:
+  - "Art from Nature: Residents create collages with leaves and flowers."
+  - "Piano and Poetry: Live music followed by short poetry readings."`,
+
+        `Examples:
+  - "Mini Book Club: Discuss a short story read earlier in the week."
+  - "Laughter Therapy: Light comedy clips and discussion to boost mood."`
     ];
 
 
@@ -315,7 +339,7 @@ export function AddEventDisplay() {
         const formattedPrefs = Object.entries(averagedPreferences)
             .map(([question, value]) => `- ${question}: ${value}/5`)
             .join('\n');
-        
+
         const randomExample = exampleSets[Math.floor(Math.random() * exampleSets.length)];
 
 
@@ -341,7 +365,7 @@ export function AddEventDisplay() {
         `;
 
         try {
-            const response = await simpleLLMCall(prompt, userMessage, "mistralai/Mixtral-8x7B-Instruct-v0.1", 256, 0.7);
+            const response = await simpleLLMCall(prompt, userMessage, "mistralai/Mixtral-8x7B-Instruct-v0.1", 256, 0.9);
             const parsed = response ? JSON.parse(response) : [];
 
             if (Array.isArray(parsed)) {

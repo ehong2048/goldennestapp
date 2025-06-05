@@ -22,7 +22,7 @@ type AgendaItem = {
     location: string;
     checkbox: boolean;
     event_type: string;
-    id?: string;
+    id: string;
     done?: boolean;
 };
 
@@ -115,6 +115,8 @@ export async function fetchTodayAgendaByCaretaker(
                 location: med.location || "Resident Room",
                 patient_name: med.resident_calendars?.residents?.full_name ?? "Unknown",
                 event_type: "medication",
+                done: med.done,
+                id: med.id,
             })),
             ...(therapiesRes.data ?? []).map((therapy) => ({
                 name: therapy.therapy_type,
@@ -122,6 +124,8 @@ export async function fetchTodayAgendaByCaretaker(
                 location: therapy.location || "Therapy Room",
                 patient_name: therapy.resident_calendars?.residents?.full_name ?? "Unknown",
                 event_type: "therapy",
+                done: therapy.done,
+                id: therapy.id,
             })),
             ...(visitsRes.data ?? []).map((visit) => ({
                 name: `Visit: ${visit.relationships}`,
@@ -129,6 +133,8 @@ export async function fetchTodayAgendaByCaretaker(
                 location: visit.location || "Lobby",
                 patient_name: visit.resident_calendars?.residents?.full_name ?? "Unknown",
                 event_type: "visit",
+                done: visit.done,
+                id: visit.id,
             })),
             ...(activitiesRes.data ?? []).map((activity) => ({
                 name: activity.activity_name,
@@ -136,6 +142,8 @@ export async function fetchTodayAgendaByCaretaker(
                 location: activity.location || "Common Area",
                 patient_name: null,
                 event_type: "activity",
+                done: activity.done,
+                id: activity.id,
             }))
         ];
 
@@ -158,6 +166,8 @@ export function CaretakerLanding() {
 
     const [residentActivityChecklist, setResidentActivityChecklist] = useState<any[]>([]);
     const [caretakerId, setCaretakerId] = useState<string | undefined>(undefined);
+    const [showDone, setShowDone] = useState(false); // false = show TODO, true = show DONE
+
 
     useEffect(() => {
         if (userId) {
@@ -173,7 +183,6 @@ export function CaretakerLanding() {
             // Use local date instead of UTC
             const today = new Date();
             const todayDateString = today.toLocaleDateString('en-CA'); // en-CA gives you YYYY-MM-DD
-            console.log(todayDateString);
 
             if (caretakerId) {
                 fetchTodayAgendaByCaretaker(todayDateString, caretakerId, (events) => {
@@ -204,26 +213,72 @@ export function CaretakerLanding() {
 
     // ------ fetch backend data END --------- //
 
-    // Handle checkbox toggle
-    const toggleCheckbox = async (index: number, value: boolean) => {
-        const updatedAgenda = [...agenda];
-        const event = updatedAgenda[index];
+    const toggleCheckbox = async (id: string, value: boolean) => {
+        // Update local agenda state
+        setAgenda((prevAgenda) =>
+            prevAgenda.map((event) =>
+                event.id === id ? { ...event, done: value } : event
+            )
+        );
 
-        // Update in Supabase if the event has an id (for resident_calendars)
-        if (event.id) {
-            const { error } = await supabase
-                .from('resident_calendars')
-                .update({ done: value })
-                .eq('id', event.id);
-            if (error) {
-                Alert.alert('Error updating event', error.message);
-                return;
-            }
+        // Find the updated event
+        const event = agenda.find((e) => e.id === id);
+        if (!event) {
+            console.warn("No event found with ID:", id);
+            return;
         }
 
-        event.done = value;
-        setAgenda(updatedAgenda);
+        const boolVal = value === true ? 1 : 0;
+
+        // Update in Supabase table based on event_type
+        let tableName;
+        switch (event.event_type) {
+            case 'medication':
+                tableName = 'medicines';
+                break;
+            case 'therapy':
+                tableName = 'physical_therapies';
+                break;
+            case 'visit':
+                tableName = 'family_visits';
+                break;
+            case 'activity':
+                tableName = 'activities';
+                break;
+            default:
+                console.warn("Unknown event type", event.event_type);
+                return;
+        }
+
+        const { error } = await supabase
+            .from(tableName)
+            .update({ done: boolVal })
+            .eq('id', event.id);
+
+        if (error) {
+            console.error('Failed to update done status:', error);
+            // Optionally revert local state change here if update fails
+        }
+    }
+
+    const getColorForName = (name: string): string => {
+        const colors = [
+            '#E3F2FD', // Light Sky Blue
+            '#E8F5E9', // Soft Mint Green
+            '#E0F7FA', // Light Aqua
+            '#E6F4EA', // Calm Pale Green
+            '#F1F8E9', // Gentle Avocado
+            '#E0F2F1', // Cool Teal Mist
+            '#FCE4EC', // Blush Pink
+            '#F3E5F5', // Lavender Mist
+            '#FFF3E0', // Light Apricot
+        ];
+        const index = Math.abs(hashCode(name)) % colors.length;
+        return colors[index];
     };
+
+    const hashCode = (str: string): number =>
+        str.split('').reduce((acc, char) => char.charCodeAt(0) + ((acc << 5) - acc), 0);
 
     return (
         <ScrollView style={styles.container}>
@@ -263,56 +318,100 @@ export function CaretakerLanding() {
             </View>
 
             <View style={styles.separator} />
-            
-            <Text style={styles.sectionTitle1}> Your Agenda Today </Text>
-            <View style={styles.table}>
-                <View style={styles.tableHeader}>
-                    <Text style={styles.headerCell}>Event</Text>
-                    <Text style={styles.headerCell}>Time</Text>
-                    <Text style={styles.headerCell}>Location</Text>
-                    <Text style={styles.headerCell}>Done</Text>
+
+            <View style={[{ minHeight: 400 }]}>
+                <Text style={styles.sectionTitle1}>Your Agenda Today</Text>
+
+                {/* Toggle Button */}
+                <View style={{ flexDirection: 'row', marginBottom: 10 }}>
+                    <TouchableOpacity
+                        onPress={() => setShowDone(false)}
+                        style={{
+                            flex: 1,
+                            padding: 10,
+                            backgroundColor: showDone ? '#eee' : '#21B6A8',
+                            borderRadius: 5,
+                            marginRight: 5,
+                        }}
+                    >
+                        <Text style={{
+                            color: showDone ? '#333' : 'white', textAlign: 'center', fontSize: 16,
+                            fontWeight: '600',
+                        }}>TODO</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        onPress={() => setShowDone(true)}
+                        style={{
+                            flex: 1,
+                            padding: 10,
+                            backgroundColor: showDone ? '#21B6A8' : '#eee',
+                            borderRadius: 5,
+                            marginLeft: 5,
+                        }}
+                    >
+                        <Text style={{
+                            color: showDone ? 'white' : '#333' , textAlign: 'center', fontSize: 16,
+                            fontWeight: '600',
+                        }}>DONE</Text>
+                    </TouchableOpacity>
                 </View>
-                {agenda.map((event, index) => (
-                    <View key={index} style={styles.tableRow}>
-                        <Text
-                            style={[
-                                styles.cell,
-                                event.done && { textDecorationLine: 'line-through', color: '#aaa' }
-                            ]}
-                        >
-                            {event.event_type !== "activity" ? (
-                                <>
-                                    <Text style={{ fontWeight: "bold" }}>{event.patient_name}</Text> {event.name}
-                                </>
-                            ) : (
-                                event.name
-                            )}
-                        </Text>
-                        <Text
-                            style={[
-                                styles.cell,
-                                event.done && { textDecorationLine: 'line-through', color: '#aaa' }
-                            ]}
-                        >
-                            {event.time}
-                        </Text>
-                        <Text
-                            style={[
-                                styles.locationCell,
-                                event.done && { textDecorationLine: 'line-through', color: '#aaa' }
-                            ]}
-                        >
-                            {event.location}
-                        </Text>
-                        <View style={styles.cellcheckbox}>
-                            <Checkbox
-                                value={!!event.done}
-                                onValueChange={(newValue) => toggleCheckbox(index, newValue)}
-                                color={event.done ? '#0d98ba' : undefined}
-                            />
-                        </View>
+
+                <View style={styles.table}>
+                    <View style={styles.tableHeader}>
+                        <Text style={[styles.headerCell, { flex: 1.3 }]}>Event</Text>
+                        <Text style={[styles.headerCell, { flex: 1 }]}>Time</Text>
+                        <Text style={[styles.headerCell, { flex: 1 }]}>Location</Text>
+                        <Text style={[styles.headerCell, { flex: 1 }]}>Done</Text>
                     </View>
-                ))}
+
+                    {agenda
+                        .filter(event => !!event.done === showDone)  // Show either done or not done based on toggle
+                        .map((event) => (
+                            <View
+                                key={event.id}
+                                style={[styles.tableRow, { backgroundColor: getColorForName(event.patient_name) }]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.nameCell,
+                                        event.done && { textDecorationLine: 'line-through', color: '#aaa' },
+                                    ]}
+                                >
+                                    {event.event_type !== 'activity' ? (
+                                        <>
+                                            <Text style={{ fontWeight: 'bold' }}>{event.patient_name}</Text> {event.name}
+                                        </>
+                                    ) : (
+                                        event.name
+                                    )}
+                                </Text>
+                                <Text
+                                    style={[
+                                        styles.timeCell,
+                                        event.done && { textDecorationLine: 'line-through', color: '#aaa' },
+                                    ]}
+                                >
+                                    {event.time}
+                                </Text>
+                                <Text
+                                    style={[
+                                        styles.locationCell,
+                                        event.done && { textDecorationLine: 'line-through', color: '#aaa' },
+                                    ]}
+                                >
+                                    {event.location}
+                                </Text>
+                                <View style={styles.cellcheckbox}>
+                                    <Checkbox
+                                        value={!!event.done}
+                                        onValueChange={(newValue) => toggleCheckbox(event.id, newValue)}
+                                        color={event.done ? '#0d98ba' : undefined}
+                                    />
+                                </View>
+                            </View>
+                        ))}
+                </View>
             </View>
 
             <View style={styles.bottomSpacing} />
@@ -411,7 +510,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     headerCell: {
-        flex: 1,
         padding: 10,
         textAlign: "center",
         fontWeight: "bold",
@@ -424,15 +522,31 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    nameCell: {
+        flex: 1.4,
+        padding: 10,
+        textAlign: "center",
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    timeCell: {
+        flex: 0.9,
+        padding: 10,
+        // paddingLeft:0,
+        textAlign: "center",
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     locationCell: {
-        flex: 1,
-        paddingRight: 0,
+        flex: 1.2,
+        padding: 10,
         textAlign: "center",
         alignItems: 'center',
         justifyContent: 'center',
     },
     cellcheckbox: {
-        flex: 1,
+        flex: 0.8,
+        padding: 10,
         textAlign: "center",
         alignItems: 'center',
         justifyContent: 'center',
