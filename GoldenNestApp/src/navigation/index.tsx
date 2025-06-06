@@ -77,6 +77,7 @@ export function Navigation() {
           component={SeniorLanding} 
           options={({ navigation }) => ({
             title: 'Resident Home',
+            gestureEnabled: false,
             headerLeft: () => (
               <TouchableOpacity
                 onPress={() => {
@@ -98,6 +99,7 @@ export function Navigation() {
           component={CaretakerLanding} 
           options={({ navigation }) => ({
             title: 'Caretaker Home',
+            gestureEnabled: false,
             headerLeft: () => (
               <TouchableOpacity
                 onPress={() => {

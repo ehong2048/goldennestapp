@@ -41,12 +41,28 @@ export default function AuthScreen() {
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
 
+  // Timer for resending OTP
+  const [resendTimer, setResendTimer] = useState(0);
+  const startResendTimer = () => {
+  setResendTimer(4); // 2 seconds
+  const interval = setInterval(() => {
+    setResendTimer(prev => {
+      if (prev <= 1) {
+        clearInterval(interval);
+        return 0;
+      }
+      return prev - 1;
+    });
+  }, 1000);
+};
+
   const handleSendOtp = () => {
     if (phoneLocal) {
       setLoading(true);
       sendOTP(fullPhone);
       setOtpSent(true);
       setLoading(false);
+      startResendTimer();
     }
   };
 
@@ -55,12 +71,19 @@ export default function AuthScreen() {
       setLoading(true);
       sendOTP(fullPhone);
       setLoading(false);
+      startResendTimer();
     }
   };
 
   const handleVerifyOtp = async () => {
     setLoading(true);
     const data = await verifyOTP(fullPhone, otp);
+
+    if (!data || !data.user) {
+      setLoading(false);
+      Alert.alert("Error", "Invalid code. Please try again.");
+      return;
+    }
     setLoggedIn(true);
 
     const user = data?.user;
@@ -150,8 +173,14 @@ export default function AuthScreen() {
                 <TouchableOpacity style={styles.sendOtpButton} onPress={handleVerifyOtp} disabled={loading}>
                   <Text style={styles.sendOtpButtonText}>{loading ? 'Verifying...' : 'Verify Code'}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.sendOtpButton} onPress={handleResendOtp} disabled={loading}>
-                  <Text style={styles.sendOtpButtonText}>Resend Code</Text>
+                <TouchableOpacity
+                  style={styles.sendOtpButton}
+                  onPress={handleResendOtp}
+                  disabled={loading || resendTimer > 0}
+                >
+                  <Text style={styles.sendOtpButtonText}>
+                    {resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend Code'}
+                  </Text>
                 </TouchableOpacity>
               </>
             )}
