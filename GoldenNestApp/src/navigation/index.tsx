@@ -23,7 +23,8 @@ import EmailAuthScreen from './screens/EmailAuthScreen';
 import { Session } from '@supabase/supabase-js';
 import { RootStackParamList } from '../App';
 import { useAuth } from '../context/AuthContext';
-
+import { TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 // Note from Emma: Updated navigator to be session-based, since now it depends on user login
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -74,12 +75,46 @@ export function Navigation() {
         <Stack.Screen 
           name="SeniorLanding" 
           component={SeniorLanding} 
-          options={{ title: 'Resident Home' }} 
+          options={({ navigation }) => ({
+            title: 'Resident Home',
+            gestureEnabled: false,
+            headerLeft: () => (
+              <TouchableOpacity
+                onPress={() => {
+                  navigation.reset({
+                    index: 0,
+                    routes: [{ name: 'PhoneAuthScreen' }],
+                  });
+                }}
+                style={{ marginLeft: 16,flexDirection: 'row', alignItems: 'center'  }}
+              >
+                <Ionicons name="arrow-back" size={24} color="#007AFF" />
+                <Text style={{ color: '#007AFF', marginLeft: 4, fontSize: 17 }}>Back</Text>
+              </TouchableOpacity>
+            ),
+          })}
         />
         <Stack.Screen 
           name="CaretakerLanding" 
           component={CaretakerLanding} 
-          options={{ title: 'Caretaker Home' }} 
+          options={({ navigation }) => ({
+            title: 'Caretaker Home',
+            gestureEnabled: false,
+            headerLeft: () => (
+              <TouchableOpacity
+                onPress={() => {
+                  navigation.reset({
+                    index: 0,
+                    routes: [{ name: 'PhoneAuthScreen' }],
+                  });
+                }}
+                style={{ marginLeft: 16,flexDirection: 'row', alignItems: 'center'  }}
+              >
+                <Ionicons name="arrow-back" size={24} color="#007AFF" />
+                <Text style={{ color: '#007AFF', marginLeft: 4, fontSize: 17 }}>Back</Text>
+              </TouchableOpacity>
+            ),
+          })}
         />
 
         {/* Main Screens */}
