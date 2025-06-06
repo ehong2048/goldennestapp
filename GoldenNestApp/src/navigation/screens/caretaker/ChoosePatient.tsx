@@ -7,6 +7,12 @@ import { useAuth } from '../../../context/AuthContext';
 import DropDownPicker from 'react-native-dropdown-picker';
 import { KeyboardAwareFlatList } from 'react-native-keyboard-aware-scroll-view';
 
+// for PDF generation and sharing.
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system';
+import { Asset } from 'expo-asset';
+
 export default function ChoosePatient() {
   const { user } = useAuth();
   const userId = user?.id;
@@ -172,6 +178,177 @@ export default function ChoosePatient() {
     Alert.alert('Success', 'Event assigned!');
   };
 
+// Function to get logo as base64 for PDF generation
+    function formatEventDate(dateString: string) {
+      const date = new Date(dateString);
+      // Round to nearest half hour
+      let minutes = date.getMinutes();
+      if (minutes < 15) minutes = 0;
+      else if (minutes < 45) minutes = 30;
+      else {
+        minutes = 0;
+        date.setHours(date.getHours() + 1);
+      }
+      date.setMinutes(minutes, 0, 0);
+
+      const options: Intl.DateTimeFormatOptions = {
+        year: 'numeric', month: 'long', day: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true,
+      };
+      // Remove ":00" if on the hour, else show ":30"
+      let formatted = date.toLocaleString('en-US', options);
+      if (minutes === 0) formatted = formatted.replace(':00', '');
+      return formatted.replace(',', ' |');
+    }
+
+    function getEventCategory(event: any) {
+      if (event.medication_name) return 'Medicine';
+      if (event.therapy_type) return 'Physical Therapy';
+      if (event.visitor_names) return 'Family Visit';
+      return 'Other Event';
+    }
+
+    function getEventName(event: any) {
+      return event.medication_name || event.therapy_type || event.visitor_names || 'Event';
+    }
+  // generating report for weekly summary
+  const handleWeeklySummary = async () => {
+    if (!selectedPatient) {
+      Alert.alert('Please select a patient');
+      return;
+    }
+
+    // Fetch patient name
+    const patient = patients.find(p => p.resident_id === selectedPatient);
+    const patientName = patient ? patient.full_name : 'Patient';
+
+    // Calculate date ranges
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const lastWeekStart = new Date(today);
+    lastWeekStart.setDate(today.getDate() - 7);
+
+    const nextWeekEnd = new Date(today);
+    nextWeekEnd.setDate(today.getDate() + 6);
+
+    // Fetch events from your tables
+    const [meds, visits, therapies] = await Promise.all([
+      supabase
+        .from('medicines')
+        .select('*')
+        .eq('resident_calendar_id', await getCalendarId(selectedPatient))
+        .gte('time', lastWeekStart.toISOString())
+        .lte('time', nextWeekEnd.toISOString()),
+      supabase
+        .from('family_visits')
+        .select('*')
+        .eq('resident_calendar_id', await getCalendarId(selectedPatient))
+        .gte('time', lastWeekStart.toISOString())
+        .lte('time', nextWeekEnd.toISOString()),
+      supabase
+        .from('physical_therapies')
+        .select('*')
+        .eq('resident_calendar_id', await getCalendarId(selectedPatient))
+        .gte('time', lastWeekStart.toISOString())
+        .lte('time', nextWeekEnd.toISOString()),
+    ]);
+
+    // Filter past and upcoming events
+    const pastEvents = [];
+    const upcomingEvents = [];
+    const allEvents = [
+      ...(meds.data || []),
+      ...(visits.data || []),
+      ...(therapies.data || []),
+    ];
+
+    allEvents.forEach(event => {
+      const eventDate = new Date(event.time);
+      if (eventDate < today) {
+        pastEvents.push(event);
+      } else {
+        upcomingEvents.push(event);
+      }
+    });
+
+      // Stylized HTML
+      const html = `
+        <html>
+          <body style="font-family: 'Arial Rounded MT Bold', Arial, sans-serif; margin:0; padding:0; background:#f7f7f7;">
+            <div style="display:flex;justify-content:center;align-items:center;background:#21B6A8;padding:48px 0 36px 0;border-radius:0 0 32px 32px;">
+              <div style="
+                background:rgb(219, 168, 0);
+                color:rgb(14, 118, 107);
+                padding: 22px 44px;
+                border-radius: 40px;
+                font-size: 2.4em;
+                font-weight: bold;
+                box-shadow: 0 4px 16px rgba(33,182,168,0.13);
+                letter-spacing: 1.5px;
+                text-align: center;
+                border: 3px solid #fff;
+              ">
+                Weekly Summary for ${patientName}
+              </div>
+            </div>
+            <div style="margin:36px 24px 24px 24px;background:#fff;border-radius:18px;box-shadow:0 2px 8px rgba(33,182,168,0.10);padding:28px;">
+              <div style="background:#21B6A8;color:#fff;padding:14px 22px;border-radius:10px;font-size:1.35em;margin-bottom:22px;font-weight:bold;letter-spacing:1.2px;box-shadow:0 2px 8px rgba(33,182,168,0.10);">
+                Past Week's Agenda
+              </div>
+              <ul style="padding-left:0;list-style:none;font-size:1.13em;">
+                ${
+                  pastEvents.length > 0
+                    ? pastEvents.map(e =>
+                        `<li style="margin-bottom:14px;padding:12px 18px;border-radius:8px;background:#f7f7f7;">
+                          <span style="color:rgb(14, 118, 107);;font-weight:bold;">${formatEventDate(e.time)}</span>
+                          <span style="font-weight:600; color:#222;">: ${getEventName(e)}</span>
+                          <span style="color:rgb(219, 168, 0); font-weight:600;"> — ${getEventCategory(e)}</span>
+                        </li>`
+                      ).join('')
+                    : '<li style="color:#888;">No events in the past week.</li>'
+                }
+              </ul>
+            </div>
+            <div style="margin:0 24px 36px 24px;background:#fff;border-radius:18px;box-shadow:0 2px 8px rgba(33,182,168,0.10);padding:28px;">
+              <div style="background:#21B6A8;color:#fff;padding:14px 22px;border-radius:10px;font-size:1.35em;margin-bottom:22px;font-weight:bold;letter-spacing:1.2px;box-shadow:0 2px 8px rgba(33,182,168,0.10);">
+                Upcoming Agenda
+              </div>
+              <ul style="padding-left:0;list-style:none;font-size:1.13em;">
+                ${
+                  upcomingEvents.length > 0
+                    ? upcomingEvents.map(e =>
+                        `<li style="margin-bottom:14px;padding:12px 18px;border-radius:8px;background:#f7f7f7;">
+                          <span style="color:#21B6A8;font-weight:bold;">${formatEventDate(e.time)}</span>
+                          <span style="font-weight:600; color:#222;">: ${getEventName(e)}</span>
+                          <span style="color:#ebc034; font-weight:600;"> — ${getEventCategory(e)}</span>
+                        </li>`
+                      ).join('')
+                    : '<li style="color:#888;">No upcoming events.</li>'
+                }
+              </ul>
+            </div>
+          </body>
+        </html>
+      `;
+
+
+    // Create PDF and share
+    const { uri } = await Print.printToFileAsync({ html });
+      await Sharing.shareAsync(uri);
+    };
+
+  // Helper to get calendar id
+  const getCalendarId = async (residentId) => {
+    const { data } = await supabase
+      .from('resident_calendars')
+      .select('id')
+      .eq('resident_id', residentId)
+      .maybeSingle();
+    return data?.id;
+  };
+
+
   return (
     <KeyboardAwareFlatList
       keyboardShouldPersistTaps="handled"
@@ -240,19 +417,25 @@ export default function ChoosePatient() {
           onPress={() => setEventType('medicine')}
           style={[styles.typeButton, eventType === 'medicine' && styles.selectedType]}
         >
-          <Text style={[styles.typeText, eventType === 'medicine' && styles.selectedTypeText]}>Medicine</Text>
+          <Text style={[styles.typeText, eventType === 'medicine' && styles.selectedTypeText]}>Add Medicine</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setEventType('family_visit')}
           style={[styles.typeButton, eventType === 'family_visit' && styles.selectedType]}
         >
-          <Text style={[styles.typeText, eventType === 'family_visit' && styles.selectedTypeText]}>Family Visit</Text>
+          <Text style={[styles.typeText, eventType === 'family_visit' && styles.selectedTypeText]}>Add Family Visit</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setEventType('physical_therapy')}
           style={[styles.typeButton, eventType === 'physical_therapy' && styles.selectedType]}
         >
-          <Text style={[styles.typeText, eventType === 'physical_therapy' && styles.selectedTypeText]}>Physical Therapy</Text>
+          <Text style={[styles.typeText, eventType === 'physical_therapy' && styles.selectedTypeText]}>Add Physical Therapy</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={handleWeeklySummary}
+          style={styles.typeButton}
+        >
+          <Text style={styles.typeText}>Prepare Weekly Summary to Family</Text>
         </TouchableOpacity>
       </View>
 
@@ -442,15 +625,19 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   typeContainer: {
-    flexDirection: 'row',
-    marginBottom: 20,
-  },
-  typeButton: {
-    backgroundColor: '#eee',
-    padding: 12,
-    borderRadius: 8,
-    marginRight: 10,
-  },
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+  marginBottom: 20,
+  justifyContent: 'flex-start',
+},
+typeButton: {
+  backgroundColor: '#eee',
+  padding: 12,
+  borderRadius: 8,
+  marginRight: 10,
+  marginBottom: 10,
+  width: '47%', // Two per row with a little gap
+},
   selectedType: {
     backgroundColor: '#ebc034',
   },
