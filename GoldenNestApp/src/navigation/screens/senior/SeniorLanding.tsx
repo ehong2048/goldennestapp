@@ -15,6 +15,7 @@ import { RootStackParamList } from '../../../App';
 import { fetchResidentId, fetchResidentInfo, fetchResidentName } from '../../../utils/supabaseUtils';
 import { simpleLLMCall } from '../../../utils/llmUtils';
 import { useAuth } from '../../../context/AuthContext';
+//import { TouchableOpacity } from 'react-native';
 
 type SeniorLandingNavigationProp = StackNavigationProp<RootStackParamList, 'SeniorLanding'>;
 
