@@ -106,9 +106,10 @@ export function Navigation() {
                     routes: [{ name: 'PhoneAuthScreen' }],
                   });
                 }}
-                style={{ marginLeft: 16 }}
+                style={{ marginLeft: 16,flexDirection: 'row', alignItems: 'center'  }}
               >
                 <Ionicons name="arrow-back" size={24} color="#007AFF" />
+                <Text style={{ color: '#007AFF', marginLeft: 4, fontSize: 17 }}>Back</Text>
               </TouchableOpacity>
             ),
           })}
