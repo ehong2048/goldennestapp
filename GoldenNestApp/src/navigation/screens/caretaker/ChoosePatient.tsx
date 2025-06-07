@@ -111,15 +111,30 @@ export default function ChoosePatient() {
     );
     const isoDateTime = combinedDateTime.toISOString();
 
-    const residentCalendarRes = await supabase
-          .from('resident_calendars')
-          .select('id')
-          .eq('resident_id', selectedPatientObj.resident_id);
+    // First, check if a resident calendar exists
+    let residentCalendarRes = await supabase
+      .from('resident_calendars')
+      .select('id')
+      .eq('resident_id', selectedPatientObj.resident_id);
+
+    let resident_calendar_id;
+
+    // If no calendar exists, create one
     if (!residentCalendarRes.data || residentCalendarRes.data.length === 0) {
-      Alert.alert('No calendar found for resident:', selectedPatientObj.resident_id);
-      return;
+      const { data: newCalendar, error: calendarError } = await supabase
+        .from('resident_calendars')
+        .insert([{ resident_id: selectedPatientObj.resident_id }])
+        .select('id')
+        .single();
+
+      if (calendarError) {
+        Alert.alert('Error creating calendar', calendarError.message);
+        return;
+      }
+      resident_calendar_id = newCalendar.id;
+    } else {
+      resident_calendar_id = residentCalendarRes.data[0].id;
     }
-    const resident_calendar_id = residentCalendarRes.data[0].id;
 
     let eventError = null;
     if (eventType === 'medicine') {
@@ -255,8 +270,18 @@ export default function ChoosePatient() {
     ]);
 
     // Filter past and upcoming events
-    const pastEvents = [];
-    const upcomingEvents = [];
+    const pastEvents: Array<{
+      time: string;
+      medication_name?: string;
+      therapy_type?: string;
+      visitor_names?: string;
+    }> = [];
+    const upcomingEvents: Array<{
+      time: string;
+      medication_name?: string;
+      therapy_type?: string;
+      visitor_names?: string;
+    }> = [];
     const allEvents = [
       ...(meds.data || []),
       ...(visits.data || []),
@@ -339,7 +364,7 @@ export default function ChoosePatient() {
     };
 
   // Helper to get calendar id
-  const getCalendarId = async (residentId) => {
+  const getCalendarId = async (residentId: string) => {
     const { data } = await supabase
       .from('resident_calendars')
       .select('id')
