@@ -45,85 +45,113 @@ export default function MasterCalendar() {
   // Fetch events from Supabase on mount
   useEffect(() => {
     const fetchEvents = async () => {
-      // Fetch resident calendar events
-      const { data: residentEvents, error: residentError } = await supabase
-        .from('resident_calendars')
-        .select('*, residents(full_name)');
+      // Fetch all resident events
+      const [medsRes, visitsRes, therapiesRes] = await Promise.all([
+        supabase
+          .from('medicines')
+          .select(`
+            *,
+            resident_calendars (
+              resident_id,
+              residents (
+                full_name
+              )
+            )
+          `),
+        supabase
+          .from('family_visits')
+          .select(`
+            *,
+            resident_calendars (
+              resident_id,
+              residents (
+                full_name
+              )
+            )
+          `),
+        supabase
+          .from('physical_therapies')
+          .select(`
+            *,
+            resident_calendars (
+              resident_id,
+              residents (
+                full_name
+              )
+            )
+          `)
+      ]);
 
       // Fetch community activities
       const { data: communityEvents, error: communityError } = await supabase
         .from('activities')
         .select('*');
 
-      // Fetch extra details for resident events
-      const residentCalendarIds = (residentEvents || []).map((e: any) => e.id);
-      const [medsRes, visitsRes, therapiesRes] = await Promise.all([
-        supabase.from('medicines').select('*').in('resident_calendar_id', residentCalendarIds),
-        supabase.from('family_visits').select('*').in('resident_calendar_id', residentCalendarIds),
-        supabase.from('physical_therapies').select('*').in('resident_calendar_id', residentCalendarIds),
-      ]);
-      const medsMap = Object.fromEntries((medsRes.data || []).map((m: any) => [m.resident_calendar_id, m]));
-      const visitsMap = Object.fromEntries((visitsRes.data || []).map((v: any) => [v.resident_calendar_id, v]));
-      const therapiesMap = Object.fromEntries((therapiesRes.data || []).map((t: any) => [t.resident_calendar_id, t]));
-
-      if (residentError || communityError) {
-        Alert.alert('Error fetching events', residentError?.message || communityError?.message);
+      if (communityError) {
+        Alert.alert('Error fetching events', communityError.message);
         return;
       }
 
-      // Combine and format events
-      const formattedEvents: Event[] = [
-        ...(residentEvents || []).map((event: any) => {
-          let extra1 = '', extra2 = '';
-          let displayTime = '';
-          if (event.time) {
-            // Format time for display (same as community events)
-            const d = new Date(`${event.date}T${event.time}`);
-            displayTime = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          }
-          if (event.type === 'medicine' && medsMap[event.id]) {
-            extra1 = `Dosage: ${medsMap[event.id].dosage || ''}`;
-          } else if (event.type === 'family_visit' && visitsMap[event.id]) {
-            extra1 = `Visitors: ${visitsMap[event.id].visitor_names || ''}`;
-            extra2 = `Relationship: ${visitsMap[event.id].relationships || ''}`;
-          } else if (event.type === 'physical_therapy' && therapiesMap[event.id]) {
-            extra1 = `Therapy: ${therapiesMap[event.id].therapy_type || ''}`;
-            extra2 = `Doctor: ${therapiesMap[event.id].doctor_name || ''}`;
-          }
-          return {
-            id: event.id,
-            date: event.date,
-            time: displayTime,
-            type: 'resident' as const,
-            title: `${event.residents?.full_name || 'Unknown Resident'}: ${event.activity}`,
-            location: event.location || 'Resident Room',
-            details: event.details || '',
-            emoji: event.type === 'medicine' ? '💊' : event.type === 'family_visit' ? '👨‍👩‍👧' : event.type === 'physical_therapy' ? '🧘' : '📅',
-            extra1,
-            extra2,
-          };
-        }),
-        ...(communityEvents || []).map((event: any) => {
-          // Format time for display (show only time, not date)
-          let displayTime = '';
-          if (event.time) {
-            const d = new Date(event.time);
-            displayTime = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          }
-          return {
-            id: event.id,
-            date: event.time ? event.time.split('T')[0] : '',
-            time: displayTime,
-            type: 'community' as const,
-            title: `Community Event: ${event.activity_name}`,
-            location: event.location || 'Common Area',
-            details: event.description || '',
-            emoji: '🎉',
-          };
-        })
+      // Format resident events
+      const residentEvents = [
+        ...(medsRes.data || []).map((event: any) => ({
+          id: event.id,
+          date: event.time.split('T')[0],
+          time: new Date(event.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'resident' as const,
+          title: `${event.resident_calendars?.residents?.full_name || 'Unknown Resident'}: ${event.medication_name}`,
+          location: event.location || 'Resident Room',
+          details: event.notes || '',
+          emoji: '💊',
+          extra1: `Dosage: ${event.dosage || ''}`,
+          extra2: `Medication: ${event.medication_name || ''}`
+        })),
+        ...(visitsRes.data || []).map((event: any) => ({
+          id: event.id,
+          date: event.time.split('T')[0],
+          time: new Date(event.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'resident' as const,
+          title: `${event.resident_calendars?.residents?.full_name || 'Unknown Resident'}: Family Visit`,
+          location: event.location || 'Lobby',
+          details: event.notes || '',
+          emoji: '👨‍👩‍👧',
+          extra1: `Visitors: ${event.visitor_names || ''}`,
+          extra2: `Relationship: ${event.relationships || ''}`
+        })),
+        ...(therapiesRes.data || []).map((event: any) => ({
+          id: event.id,
+          date: event.time.split('T')[0],
+          time: new Date(event.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'resident' as const,
+          title: `${event.resident_calendars?.residents?.full_name || 'Unknown Resident'}: ${event.therapy_type}`,
+          location: event.location || 'Therapy Room',
+          details: event.notes || '',
+          emoji: '🧘',
+          extra1: `Therapy: ${event.therapy_type || ''}`,
+          extra2: `Doctor: ${event.doctor_name || ''}`
+        }))
       ];
 
-      setEvents(formattedEvents);
+      // Format community events
+      const communityFormattedEvents = (communityEvents || []).map((event: any) => ({
+        id: event.id,
+        date: event.time ? event.time.split('T')[0] : '',
+        time: event.time ? new Date(event.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
+        type: 'community' as const,
+        title: `Community Event: ${event.activity_name}`,
+        location: event.location || 'Common Area',
+        details: event.description || '',
+        emoji: '🎉'
+      }));
+
+      // Combine and sort all events
+      const allEvents = [...residentEvents, ...communityFormattedEvents].sort((a, b) => {
+        const dateA = new Date(`${a.date}T${a.time}`);
+        const dateB = new Date(`${b.date}T${b.time}`);
+        return dateA.getTime() - dateB.getTime();
+      });
+
+      setEvents(allEvents);
     };
     fetchEvents();
   }, []);
